@@ -1,0 +1,32 @@
+version: "3.9"
+
+# Development overrides - use with:
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  backend:
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      - ENVIRONMENT=development
+
+  worker:
+    volumes:
+      - ./backend:/app
+    command: python worker.py
+    environment:
+      - ENVIRONMENT=development
+
+  frontend:
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NODE_ENV=development
+
+  # vLLM is optional for local dev (requires GPU)
+  vllm:
+    profiles:
+      - gpu

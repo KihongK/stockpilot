@@ -9,6 +9,8 @@ from app.schemas.stock import StockResponse
 class ChatSessionCreate(BaseModel):
     stock_symbol: str | None = None
     title: str | None = None
+    persona_id: UUID | None = None
+    workspace_id: UUID | None = None
 
 
 class ChatSessionResponse(BaseModel):
@@ -16,6 +18,8 @@ class ChatSessionResponse(BaseModel):
     title: str | None
     stock_context: StockResponse | None = None
     message_count: int
+    persona_id: UUID | None = None
+    workspace_id: UUID | None = None
     created_at: datetime
     updated_at: datetime
 

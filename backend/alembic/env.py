@@ -20,6 +20,10 @@ from app.models.report import Report, ReportStock  # noqa: F401
 from app.models.agent_task import AgentTask  # noqa: F401
 from app.models.chat import ChatSession, ChatMessage  # noqa: F401
 from app.models.pipeline_run import PipelineRun  # noqa: F401
+from app.models.persona import Persona  # noqa: F401
+from app.models.workspace import Workspace  # noqa: F401
+from app.models.activity_log import ActivityLog  # noqa: F401
+from app.models.cron_job import CronJob, CronJobRun  # noqa: F401
 
 config = context.config
 

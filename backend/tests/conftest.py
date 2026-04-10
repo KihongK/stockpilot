@@ -18,9 +18,9 @@ def event_loop():
 
 @pytest_asyncio.fixture(scope="session")
 async def engine():
-    from app.config import settings
+    from app.config import get_settings
 
-    eng = create_async_engine(settings.DATABASE_URL, echo=False)
+    eng = create_async_engine(get_settings().DATABASE_URL, echo=False)
     async with eng.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield eng

@@ -381,3 +381,110 @@ CREATE TRIGGER update_reports_updated_at BEFORE UPDATE ON reports
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 CREATE TRIGGER update_chat_sessions_updated_at BEFORE UPDATE ON chat_sessions
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- =============================================================================
+-- PERSONA SYSTEM
+-- =============================================================================
+
+CREATE TABLE personas (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name            VARCHAR(100) NOT NULL UNIQUE,
+    display_name    VARCHAR(200) NOT NULL,
+    avatar          VARCHAR(500),
+    system_prompt   TEXT NOT NULL,
+    llm_provider    VARCHAR(20) NOT NULL,
+    llm_model       VARCHAR(100) NOT NULL,
+    persona_type    VARCHAR(20) NOT NULL DEFAULT 'user_custom',
+    role            VARCHAR(20) NOT NULL DEFAULT 'agent',
+    workspace_id    UUID,
+    config          JSONB NOT NULL DEFAULT '{}',
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_personas_workspace_id ON personas (workspace_id);
+CREATE INDEX idx_personas_role ON personas (role);
+CREATE INDEX idx_personas_persona_type ON personas (persona_type);
+
+CREATE TABLE workspaces (
+    id                  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name                VARCHAR(100) NOT NULL UNIQUE,
+    description         TEXT NOT NULL DEFAULT '',
+    manager_persona_id  UUID REFERENCES personas(id) ON DELETE SET NULL,
+    config              JSONB NOT NULL DEFAULT '{}',
+    is_active           BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_workspaces_manager_persona_id ON workspaces (manager_persona_id);
+
+-- Add deferred FK from personas to workspaces (circular reference)
+ALTER TABLE personas ADD CONSTRAINT fk_personas_workspace
+    FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE SET NULL;
+
+CREATE TABLE activity_logs (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    session_id      UUID REFERENCES chat_sessions(id) ON DELETE SET NULL,
+    persona_id      UUID REFERENCES personas(id) ON DELETE SET NULL,
+    workspace_id    UUID REFERENCES workspaces(id) ON DELETE SET NULL,
+    action_type     VARCHAR(30) NOT NULL,
+    summary         TEXT NOT NULL,
+    metadata        JSONB NOT NULL DEFAULT '{}',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_activity_logs_created_at ON activity_logs (created_at);
+CREATE INDEX idx_activity_logs_persona_created ON activity_logs (persona_id, created_at);
+CREATE INDEX idx_activity_logs_workspace_created ON activity_logs (workspace_id, created_at);
+
+CREATE TABLE cron_jobs (
+    id                  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name                VARCHAR(200) NOT NULL,
+    description         TEXT NOT NULL DEFAULT '',
+    creator_type        VARCHAR(20) NOT NULL,
+    creator_persona_id  UUID REFERENCES personas(id) ON DELETE SET NULL,
+    target_persona_id   UUID NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+    workspace_id        UUID REFERENCES workspaces(id) ON DELETE SET NULL,
+    cron_expression     VARCHAR(100) NOT NULL,
+    task_template       JSONB NOT NULL,
+    is_active           BOOLEAN NOT NULL DEFAULT TRUE,
+    last_run_at         TIMESTAMPTZ,
+    next_run_at         TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_cron_jobs_target_persona ON cron_jobs (target_persona_id);
+CREATE INDEX idx_cron_jobs_workspace ON cron_jobs (workspace_id);
+CREATE INDEX idx_cron_jobs_is_active ON cron_jobs (is_active);
+
+CREATE TABLE cron_job_runs (
+    id                  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    cron_job_id         UUID NOT NULL REFERENCES cron_jobs(id) ON DELETE CASCADE,
+    status              VARCHAR(20) NOT NULL DEFAULT 'queued',
+    result_summary      TEXT,
+    output_session_id   UUID REFERENCES chat_sessions(id) ON DELETE SET NULL,
+    output_report_id    UUID REFERENCES reports(id) ON DELETE SET NULL,
+    duration_ms         INTEGER,
+    error_message       TEXT,
+    started_at          TIMESTAMPTZ,
+    completed_at        TIMESTAMPTZ
+);
+
+CREATE INDEX idx_cron_job_runs_job_started ON cron_job_runs (cron_job_id, started_at);
+CREATE INDEX idx_cron_job_runs_status ON cron_job_runs (status);
+
+-- Extend chat_sessions
+ALTER TABLE chat_sessions ADD COLUMN persona_id UUID REFERENCES personas(id) ON DELETE SET NULL;
+ALTER TABLE chat_sessions ADD COLUMN workspace_id UUID REFERENCES workspaces(id) ON DELETE SET NULL;
+
+-- Extend agent_tasks
+ALTER TABLE agent_tasks ADD COLUMN requester_persona_id UUID REFERENCES personas(id) ON DELETE SET NULL;
+ALTER TABLE agent_tasks ADD COLUMN target_persona_id UUID REFERENCES personas(id) ON DELETE SET NULL;
+ALTER TABLE agent_tasks ADD COLUMN workspace_id UUID REFERENCES workspaces(id) ON DELETE SET NULL;
+ALTER TABLE agent_tasks ADD COLUMN delegated_via VARCHAR(20);
+ALTER TABLE agent_tasks ADD COLUMN parent_task_id UUID REFERENCES agent_tasks(id) ON DELETE SET NULL;
+CREATE INDEX idx_agent_tasks_target_persona ON agent_tasks (target_persona_id);
+CREATE INDEX idx_agent_tasks_workspace ON agent_tasks (workspace_id);

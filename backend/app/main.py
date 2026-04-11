@@ -18,7 +18,7 @@ from app.core.exceptions import (
 )
 from app.core.middleware import RateLimitMiddleware
 from app.core.redis import close_redis, get_redis
-from app.routers import agents, auth, chat, pipelines, reports, stocks, watchlists
+from app.routers import agents, auth, chat, cron_jobs, personas, pipelines, reports, secretary, stocks, watchlists, workspaces
 
 settings = get_settings()
 
@@ -70,7 +70,11 @@ def create_app() -> FastAPI:
     app.include_router(reports.router, prefix=api_prefix)
     app.include_router(chat.router, prefix=api_prefix)
     app.include_router(agents.router, prefix=api_prefix)
+    app.include_router(personas.router, prefix=api_prefix)
+    app.include_router(workspaces.router, prefix=api_prefix)
     app.include_router(pipelines.router, prefix=api_prefix)
+    app.include_router(cron_jobs.router, prefix=api_prefix)
+    app.include_router(secretary.router, prefix=api_prefix)
 
     @app.get("/health", tags=["health"])
     async def health_check() -> dict:

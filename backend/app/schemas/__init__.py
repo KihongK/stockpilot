@@ -1,4 +1,10 @@
 from app.schemas.agent import AgentTaskResponse
+from app.schemas.cron_job import (
+    CronJobCreate,
+    CronJobResponse,
+    CronJobRunResponse,
+    CronJobUpdate,
+)
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
 from app.schemas.chat import (
     ChatMessageRequest,
@@ -61,4 +67,8 @@ __all__ = [
     "ChatMessageResponse",
     "AgentTaskResponse",
     "PipelineStatusResponse",
+    "CronJobCreate",
+    "CronJobUpdate",
+    "CronJobResponse",
+    "CronJobRunResponse",
 ]

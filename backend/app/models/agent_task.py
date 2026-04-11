@@ -19,6 +19,29 @@ class AgentTask(Base):
     chat_message_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("chat_messages.id", ondelete="SET NULL"), nullable=True
     )
+    requester_persona_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("personas.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    target_persona_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("personas.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    workspace_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    delegated_via: Mapped[str | None] = mapped_column(
+        String(20), nullable=True
+    )  # direct | manager | secretary
+    parent_task_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("agent_tasks.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     agent_type: Mapped[str] = mapped_column(String(30), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued")
     llm_provider: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -53,4 +76,6 @@ class AgentTask(Base):
     __table_args__ = (
         Index("idx_agent_tasks_report", "report_id"),
         Index("idx_agent_tasks_status", "status"),
+        Index("idx_agent_tasks_target_persona", "target_persona_id"),
+        Index("idx_agent_tasks_workspace", "workspace_id"),
     )

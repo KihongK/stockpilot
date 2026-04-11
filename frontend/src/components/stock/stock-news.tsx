@@ -14,6 +14,14 @@ interface NewsItem {
   sentimentLabel?: string;
 }
 
+interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  size: number;
+  pages: number;
+}
+
 interface StockNewsProps {
   symbol: string;
 }
@@ -27,7 +35,7 @@ const SENTIMENT_COLORS: Record<string, string> = {
 export function StockNews({ symbol }: StockNewsProps) {
   const { data, isLoading } = useQuery({
     queryKey: ['stockNews', symbol],
-    queryFn: () => apiClient.get<NewsItem[]>(`/stocks/${symbol}/news?size=10`),
+    queryFn: () => apiClient.get<PaginatedResponse<NewsItem>>(`/stocks/${symbol}/news?size=10`),
     enabled: !!symbol,
   });
 
@@ -44,7 +52,7 @@ export function StockNews({ symbol }: StockNewsProps) {
                 <div className="h-3 w-32 animate-pulse rounded bg-muted" />
               </div>
             ))
-          : (data ?? []).map((news) => (
+          : (data?.items ?? []).map((news) => (
               <a
                 key={news.id}
                 href={news.sourceUrl}
@@ -70,7 +78,7 @@ export function StockNews({ symbol }: StockNewsProps) {
                 <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity" />
               </a>
             ))}
-        {!isLoading && !data?.length && (
+        {!isLoading && !data?.items?.length && (
           <div className="px-4 py-6 text-center text-sm text-muted-foreground">
             관련 뉴스가 없습니다
           </div>

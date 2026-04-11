@@ -35,7 +35,7 @@ export function MarketNews() {
                 <div className="h-3 w-24 animate-pulse rounded bg-muted" />
               </div>
             ))
-          : (data ?? []).map((news) => (
+          : (Array.isArray(data) ? data : []).map((news) => (
               <a
                 key={news.id}
                 href={news.sourceUrl}
@@ -54,7 +54,7 @@ export function MarketNews() {
                 <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity" />
               </a>
             ))}
-        {!isLoading && !data?.length && (
+        {!isLoading && !(Array.isArray(data) && data.length) && (
           <div className="px-4 py-6 text-center text-sm text-muted-foreground">
             뉴스 데이터를 불러올 수 없습니다
           </div>

@@ -17,6 +17,14 @@ interface BrokerageReport {
   summary?: string;
 }
 
+interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  size: number;
+  pages: number;
+}
+
 interface BrokerageReportsProps {
   symbol: string;
 }
@@ -30,7 +38,7 @@ const OPINION_COLORS: Record<string, string> = {
 export function BrokerageReports({ symbol }: BrokerageReportsProps) {
   const { data, isLoading } = useQuery({
     queryKey: ['brokerageReports', symbol],
-    queryFn: () => apiClient.get<BrokerageReport[]>(`/stocks/${symbol}/reports?size=10`),
+    queryFn: () => apiClient.get<PaginatedResponse<BrokerageReport>>(`/stocks/${symbol}/reports?size=10`),
     enabled: !!symbol,
   });
 
@@ -47,7 +55,7 @@ export function BrokerageReports({ symbol }: BrokerageReportsProps) {
                 <div className="h-3 w-40 animate-pulse rounded bg-muted" />
               </div>
             ))
-          : (data ?? []).map((report) => (
+          : (data?.items ?? []).map((report) => (
               <a
                 key={report.id}
                 href={report.sourceUrl}
@@ -79,7 +87,7 @@ export function BrokerageReports({ symbol }: BrokerageReportsProps) {
                 </div>
               </a>
             ))}
-        {!isLoading && !data?.length && (
+        {!isLoading && !data?.items?.length && (
           <div className="px-4 py-6 text-center text-sm text-muted-foreground">
             증권사 리포트가 없습니다
           </div>

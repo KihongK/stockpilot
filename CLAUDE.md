@@ -1,4 +1,20 @@
+@STATUS.md
+@STRUCTURE.md
+@ISSUES.md
+@ROADMAP.md
+
 # StockPilot Project Rules
+
+## Documentation (Auto-Update Required)
+
+작업 완료 후 커밋 전에 반드시 해당 문서를 업데이트할 것:
+
+| 문서 | 업데이트 시점 |
+|------|-------------|
+| `STATUS.md` | 모든 작업 후 (Recent Changes에 변경사항 추가) |
+| `STRUCTURE.md` | 파일/디렉터리 추가·삭제·이동 시 |
+| `ISSUES.md` | 이슈 수정 시 `OPEN` → `FIXED`, 새 이슈 발견 시 추가 |
+| `ROADMAP.md` | Phase 완료·시작, 주요 결정 시 |
 
 ## Language
 
@@ -33,8 +49,15 @@
 
 ## Testing
 
+### Required Before Every Commit
+- Backend 변경 시: `make test-backend` 실행하여 통과 확인
+- Frontend 변경 시: `pnpm build` 실행하여 빌드 통과 확인
+- `make lint` 실행하여 통과 확인
+- 테스트/빌드 실패 시 커밋하지 말 것
+
 ### Required Before PR
 - `make test-backend` must pass
+- `pnpm build` must pass
 - `make lint` must pass
 - New features must include integration tests
 - Test pattern: `@pytest.mark.asyncio` + `async def test_xxx(db: AsyncSession)`

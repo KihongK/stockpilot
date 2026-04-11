@@ -87,6 +87,8 @@ Phase 1 (병렬 수집)          Phase 2 (종합)         Phase 3 (보고서)
 
 ### 1. 환경 변수 설정
 
+프로젝트 루트에서 `.env` 하나로 백엔드/프론트엔드 환경 변수를 통합 관리합니다.
+
 ```bash
 cp .env.example .env
 # .env 파일을 열어 API 키들을 입력하세요:
@@ -108,25 +110,46 @@ make dev
 
 ### 3. 로컬 개발 (Docker 없이)
 
+#### 최초 실행
+
 ```bash
-# 데이터베이스만 Docker로 실행
+# 인프라 (PostgreSQL, Redis, Qdrant)
 docker compose up postgres redis qdrant -d
 
 # 백엔드
 cd backend
+python -m venv .venv             # 가상환경 생성
+source .venv/bin/activate        # 가상환경 활성화
 uv sync                          # 의존성 설치
-cp .env.example .env             # 환경 변수
 alembic upgrade head             # DB 마이그레이션
 uvicorn app.main:app --reload    # http://localhost:8000
 
 # 프론트엔드 (새 터미널)
 cd frontend
 pnpm install                     # 의존성 설치
-cp .env.local.example .env.local # 환경 변수
 pnpm dev                         # http://localhost:3000
 ```
 
-### 4. 초기 데이터 세팅
+#### 이후 실행
+
+```bash
+# 인프라
+docker compose up postgres redis qdrant -d
+
+# 백엔드
+cd backend
+source .venv/bin/activate        # 가상환경 활성화
+uvicorn app.main:app --reload    # http://localhost:8000
+
+# 프론트엔드 (새 터미널)
+cd frontend
+pnpm dev                         # http://localhost:3000
+```
+
+> **참고**: 의존성이 변경된 경우 백엔드는 `uv sync`, 프론트엔드는 `pnpm install`을 다시 실행하세요.
+> DB 스키마가 변경된 경우 `alembic upgrade head`를 실행하세요.
+
+### 4. 초기 데이터 세팅 (최초 1회)
 
 ```bash
 python scripts/seed_stocks.py           # KOSPI/KOSDAQ 종목 마스터 데이터

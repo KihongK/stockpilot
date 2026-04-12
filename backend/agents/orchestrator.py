@@ -1,11 +1,14 @@
 import asyncio
 import json
 import time
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
-from typing import Any
 
-from .base import AgentTask, AgentContext, AgentType, TaskStatus, BaseAgent, AgentError, LLMProvider
-from .llm_router import LLMRouter, ComplexityLevel
+from .base import AgentContext, AgentError, AgentTask, AgentType, BaseAgent, LLMProvider, TaskStatus
+from .llm_router import ComplexityLevel, LLMRouter
+
+if TYPE_CHECKING:
+    from .runtime.skill_invoker import SkillInvoker
 
 
 # Execution plan: defines which agents run in parallel vs sequential
@@ -41,9 +44,15 @@ class Orchestrator:
     MAX_RETRIES = 2
     TASK_TIMEOUT_SEC = 120
 
-    def __init__(self, agents: dict[AgentType, BaseAgent], llm_router: LLMRouter):
+    def __init__(
+        self,
+        agents: dict[AgentType, BaseAgent],
+        llm_router: LLMRouter,
+        skill_invoker: "SkillInvoker | None" = None,
+    ):
         self.agents = agents
         self.llm_router = llm_router
+        self.skill_invoker = skill_invoker
         self._task_store: dict[UUID, AgentTask] = {}
 
     async def run_report(
@@ -61,6 +70,8 @@ class Orchestrator:
             report_id=report_id,
             user_id=user_id,
         )
+        if self.skill_invoker is not None:
+            context.metadata["skill_invoker"] = self.skill_invoker
         total_phases = len(plan)
 
         for phase_idx, agent_types in enumerate(plan):
@@ -116,6 +127,8 @@ class Orchestrator:
             chat_session_id=session_id,
             user_id=user_id,
         )
+        if self.skill_invoker is not None:
+            context.metadata["skill_invoker"] = self.skill_invoker
 
         # Step 2: Run needed agents in parallel
         tasks = [

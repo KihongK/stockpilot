@@ -1,13 +1,16 @@
 from datetime import date, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+import math
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
 from app.models.financial_statement import FinancialStatement
 from app.models.stock import Stock
 from app.models.stock_price import StockPrice, StockPriceRealtime
+from app.schemas.base import PaginatedResponse
 from app.schemas.stock import (
     FinancialSummary,
     PriceHistoryParams,
@@ -22,24 +25,27 @@ class StockService:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
-    async def list_stocks(self, params: StockListParams) -> list[StockResponse]:
+    async def list_stocks(self, params: StockListParams) -> PaginatedResponse[StockResponse]:
         """List stocks with optional filtering and pagination."""
-        query = select(Stock).where(Stock.is_active.is_(True))
-
+        base_filter = [Stock.is_active.is_(True)]
         if params.market:
-            query = query.where(Stock.market == params.market)
+            base_filter.append(Stock.market == params.market)
         if params.sector:
-            query = query.where(Stock.sector == params.sector)
+            base_filter.append(Stock.sector == params.sector)
         if params.q:
-            query = query.where(
+            base_filter.append(
                 Stock.name_ko.ilike(f"%{params.q}%") | Stock.symbol.ilike(f"%{params.q}%")
             )
 
-        query = query.offset((params.page - 1) * params.size).limit(params.size)
+        count_result = await self.db.execute(select(func.count()).select_from(Stock).where(*base_filter))
+        total = count_result.scalar_one()
+
+        query = select(Stock).where(*base_filter).offset((params.page - 1) * params.size).limit(params.size)
         result = await self.db.execute(query)
         stocks = result.scalars().all()
 
-        return [await self._enrich_stock_response(s) for s in stocks]
+        items = [await self._enrich_stock_response(s) for s in stocks]
+        return PaginatedResponse(items=items, total=total, page=params.page, size=params.size, pages=math.ceil(total / params.size) if total else 0)
 
     async def get_stock(self, symbol: str) -> StockDetailResponse:
         """Get full stock detail with latest price and 30-day history."""

@@ -1,19 +1,17 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from app.schemas.base import BaseSchema
 
 
-class PipelineStatusResponse(BaseModel):
+class PipelineStatusResponse(BaseSchema):
     pipeline_name: str
     status: str
     last_run_at: datetime | None
     next_run_at: datetime | None
     records_processed: int | None
 
-    model_config = {"from_attributes": True}
 
-
-class PipelineTriggerResponse(BaseModel):
+class PipelineTriggerResponse(BaseSchema):
     pipeline_name: str
     message: str
     run_id: str

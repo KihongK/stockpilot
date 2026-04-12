@@ -49,10 +49,18 @@ class Settings(BaseSettings):
 
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
-    CORS_ALLOW_ALL: bool = True
+    CORS_ALLOW_ALL: bool = False
 
     # Rate limiting
     RATE_LIMIT_PER_MINUTE: int = 60
+
+    # Encryption (Fernet key — generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+    # Default is a valid dev/test key — MUST be overridden in production via .env
+    ENCRYPTION_KEY: str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
+    # Codex sidecar
+    CODEX_SIDECAR_URL: str = "http://localhost:4001"
+    SIDECAR_TOKEN: str = ""
 
 
 @lru_cache

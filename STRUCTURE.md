@@ -10,10 +10,19 @@
 | `app/config.py` | pydantic-settings (`../.env` 로드) |
 | `app/core/security.py` | JWT 발급/검증, bcrypt 해싱 |
 | `app/core/database.py` | async SQLAlchemy 엔진 + 세션 |
-| `app/models/` | ORM 모델 15개 (User, Stock, Report, ChatSession 등) |
-| `app/schemas/` | Pydantic 요청/응답 스키마 (**snake_case**) |
-| `app/routers/` | API 엔드포인트 7모듈: auth, stocks, watchlists, reports, chat, pipelines, agents |
-| `app/services/` | 비즈니스 로직 6개 (constructor injection: `Service(db)`) |
+| `app/models/` | ORM 모델 19개 (User, Stock, Report, Skill, AgentSkillBinding, ProviderCredential 등) |
+| `app/models/skill.py` | `Skill`, `CustomSkillRevision` — 커스텀 스킬 + 리비전 히스토리 |
+| `app/models/agent_skill_binding.py` | `AgentSkillBinding` — 유저별 에이전트-스킬 활성화 매핑 |
+| `app/models/provider_credential.py` | `ProviderCredential` — Fernet 암호화 토큰 저장 |
+| `app/schemas/base.py` | `BaseSchema` — camelCase alias_generator, populate_by_name, from_attributes |
+| `app/schemas/skill.py` | 스킬 CRUD + 에이전트 바인딩 스키마 |
+| `app/schemas/provider.py` | 프로바이더 자격증명 스키마 |
+| `app/schemas/` | Pydantic 요청/응답 스키마 (모두 `BaseSchema` 상속, 응답은 **camelCase** 직렬화) |
+| `app/routers/` | API 엔드포인트 9모듈: auth, stocks, watchlists, reports, chat, pipelines, agents, skills, providers |
+| `app/services/` | 비즈니스 로직 9개 (constructor injection: `Service(db)`) |
+| `app/services/credential_service.py` | Fernet 암호화/복호화 + 자격증명 CRUD |
+| `app/services/skill_service.py` | 스킬 CRUD + 바인딩 upsert |
+| `app/services/provider_service.py` | 자격증명 관리 + 사이드카 테스트 프록시 |
 | `agents/` | AI Agent 6개 + `llm_router.py` (Claude/vLLM 라우팅) + `orchestrator.py` |
 | `pipelines/` | 데이터 수집: DART 재무제표, 주가, 뉴스, 증권사 리포트 |
 

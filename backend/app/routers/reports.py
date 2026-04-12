@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
+from app.schemas.base import PaginatedResponse
 from app.schemas.report import (
     CompareRequest,
     ReportCreateRequest,
@@ -29,22 +30,22 @@ async def create_report(
     return await ReportService(db).create_report(current_user.id, body)
 
 
-@router.get("", response_model=list[ReportResponse])
+@router.get("", response_model=PaginatedResponse[ReportResponse])
 async def list_reports(
     params: Annotated[ReportListParams, Query()],
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> list[ReportResponse]:
+) -> PaginatedResponse[ReportResponse]:
     from app.services.report_service import ReportService
     return await ReportService(db).list_reports(current_user.id, params)
 
 
-@router.get("/search", response_model=list[ReportResponse])
+@router.get("/search", response_model=PaginatedResponse[ReportResponse])
 async def search_reports(
     params: Annotated[ReportSearchParams, Query()],
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> list[ReportResponse]:
+) -> PaginatedResponse[ReportResponse]:
     from app.services.report_service import ReportService
     return await ReportService(db).search_reports(current_user.id, params)
 

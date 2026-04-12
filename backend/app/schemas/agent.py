@@ -2,10 +2,10 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel
+from app.schemas.base import BaseSchema
 
 
-class AgentTaskResponse(BaseModel):
+class AgentTaskResponse(BaseSchema):
     id: UUID
     report_id: UUID | None
     chat_message_id: UUID | None
@@ -22,5 +22,3 @@ class AgentTaskResponse(BaseModel):
     queued_at: datetime
     started_at: datetime | None
     completed_at: datetime | None
-
-    model_config = {"from_attributes": True}

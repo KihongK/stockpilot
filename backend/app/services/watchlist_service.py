@@ -35,7 +35,14 @@ class WatchlistService:
         self.db.add(watchlist)
         await self.db.flush()
         await self.db.refresh(watchlist)
-        return self._to_response(watchlist)
+        # Newly created watchlist has no items — return explicitly to avoid lazy-load
+        return WatchlistResponse(
+            id=watchlist.id,
+            name=watchlist.name,
+            is_default=watchlist.is_default,
+            stocks=[],
+            created_at=watchlist.created_at,
+        )
 
     async def get_watchlist(self, watchlist_id: UUID, user_id: UUID) -> WatchlistResponse:
         """Get a watchlist by ID, verifying ownership."""
@@ -61,7 +68,8 @@ class WatchlistService:
         if body.display_order is not None:
             watchlist.display_order = body.display_order
         await self.db.flush()
-        return self._to_response(watchlist)
+        # Re-fetch with selectinload to avoid lazy-load error in _to_response
+        return await self.get_watchlist(watchlist_id, user_id)
 
     async def delete_watchlist(self, watchlist_id: UUID, user_id: UUID) -> None:
         """Delete a watchlist."""

@@ -2,47 +2,47 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import BaseSchema
 
 from app.schemas.stock import StockResponse
 
 
-class WatchlistCreate(BaseModel):
+class WatchlistCreate(BaseSchema):
     name: str = Field(max_length=100)
 
 
-class WatchlistUpdate(BaseModel):
+class WatchlistUpdate(BaseSchema):
     name: str | None = Field(default=None, max_length=100)
     display_order: int | None = None
 
 
-class WatchlistResponse(BaseModel):
+class WatchlistResponse(BaseSchema):
     id: UUID
     name: str
     is_default: bool
     stocks: list[StockResponse] = []
     created_at: datetime
 
-    model_config = {"from_attributes": True}
 
-
-class AddStockToWatchlist(BaseModel):
+class AddStockToWatchlist(BaseSchema):
     stock_id: UUID
 
 
-class AlertCreate(BaseModel):
+class AlertCreate(BaseSchema):
     stock_id: UUID
     alert_type: Literal["price_above", "price_below", "percent_change", "volume_spike"]
     threshold_value: float
 
 
-class AlertUpdate(BaseModel):
+class AlertUpdate(BaseSchema):
     alert_type: Literal["price_above", "price_below", "percent_change", "volume_spike"] | None = None
     threshold_value: float | None = None
     status: Literal["active", "disabled"] | None = None
 
 
-class AlertResponse(BaseModel):
+class AlertResponse(BaseSchema):
     id: UUID
     stock: StockResponse
     alert_type: str
@@ -50,5 +50,3 @@ class AlertResponse(BaseModel):
     status: str
     triggered_at: datetime | None
     created_at: datetime
-
-    model_config = {"from_attributes": True}

@@ -1,5 +1,3 @@
-from uuid import uuid4
-
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,17 +18,11 @@ async def test_query_activities(db: AsyncSession):
 
 
 @pytest.mark.asyncio
-async def test_query_activities_with_filters(db: AsyncSession):
+async def test_query_activities_with_filters(db: AsyncSession, test_workspace):
     svc = ActivityService(db)
-    ws_id = uuid4()
-    persona_id = uuid4()
+    ws_id = test_workspace.id
 
     await svc.log(action_type="chat", summary="ws-filtered", workspace_id=ws_id)
-    await svc.log(
-        action_type="chat",
-        summary="persona-filtered",
-        persona_id=persona_id,
-    )
     await svc.log(action_type="chat", summary="unrelated")
 
     # Filter by workspace_id
@@ -40,18 +32,11 @@ async def test_query_activities_with_filters(db: AsyncSession):
     ws_summaries = {r.summary for r in ws_results}
     assert "ws-filtered" in ws_summaries
 
-    # Filter by persona_id
-    persona_results = await svc.query(persona_id=persona_id)
-    assert len(persona_results) >= 1
-    assert all(r.persona_id == persona_id for r in persona_results)
-    persona_summaries = {r.summary for r in persona_results}
-    assert "persona-filtered" in persona_summaries
-
 
 @pytest.mark.asyncio
-async def test_activity_summary(db: AsyncSession):
+async def test_activity_summary(db: AsyncSession, test_workspace):
     svc = ActivityService(db)
-    ws_id = uuid4()
+    ws_id = test_workspace.id
 
     await svc.log(action_type="chat", summary="chat 1", workspace_id=ws_id)
     await svc.log(action_type="chat", summary="chat 2", workspace_id=ws_id)

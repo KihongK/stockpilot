@@ -4,10 +4,12 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import BaseSchema
 
 
-class PersonaCreate(BaseModel):
+class PersonaCreate(BaseSchema):
     name: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9\-]+$")
     display_name: str = Field(min_length=1, max_length=200)
     avatar: str | None = None
@@ -20,7 +22,7 @@ class PersonaCreate(BaseModel):
     config: dict = Field(default_factory=dict)
 
 
-class PersonaUpdate(BaseModel):
+class PersonaUpdate(BaseSchema):
     display_name: str | None = Field(None, min_length=1, max_length=200)
     avatar: str | None = None
     system_prompt: str | None = Field(None, min_length=1)
@@ -30,12 +32,12 @@ class PersonaUpdate(BaseModel):
     is_active: bool | None = None
 
 
-class PersonaModelUpdate(BaseModel):
+class PersonaModelUpdate(BaseSchema):
     llm_provider: str = Field(pattern=r"^(claude|vllm)$")
     llm_model: str = Field(min_length=1, max_length=100)
 
 
-class PersonaResponse(BaseModel):
+class PersonaResponse(BaseSchema):
     id: UUID
     name: str
     display_name: str
@@ -51,10 +53,8 @@ class PersonaResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    model_config = {"from_attributes": True}
 
-
-class PersonaStatusResponse(BaseModel):
+class PersonaStatusResponse(BaseSchema):
     persona_id: UUID
     status: str  # idle | working | waiting | error
     task_summary: str | None = None

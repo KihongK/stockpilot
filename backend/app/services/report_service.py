@@ -1,12 +1,14 @@
+import math
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.report import Report, ReportStock
 from app.models.stock import Stock
+from app.schemas.base import PaginatedResponse
 from app.schemas.report import (
     ReportCreateRequest,
     ReportDetailResponse,
@@ -53,23 +55,29 @@ class ReportService:
         # TODO: enqueue background report generation task
         return self._to_response(report, stocks)
 
-    async def list_reports(self, user_id: UUID, params: ReportListParams) -> list[ReportResponse]:
+    async def list_reports(self, user_id: UUID, params: ReportListParams) -> PaginatedResponse[ReportResponse]:
         """List reports for a user with optional filters."""
+        base_filter = [Report.user_id == user_id]
+        if params.status:
+            base_filter.append(Report.status == params.status)
+        if params.report_type:
+            base_filter.append(Report.report_type == params.report_type)
+
+        count_result = await self.db.execute(select(func.count()).select_from(Report).where(*base_filter))
+        total = count_result.scalar_one()
+
         query = (
             select(Report)
-            .where(Report.user_id == user_id)
+            .where(*base_filter)
             .options(selectinload(Report.report_stocks).selectinload(ReportStock.stock))
             .order_by(Report.created_at.desc())
+            .offset((params.page - 1) * params.size)
+            .limit(params.size)
         )
-        if params.status:
-            query = query.where(Report.status == params.status)
-        if params.report_type:
-            query = query.where(Report.report_type == params.report_type)
-        query = query.offset((params.page - 1) * params.size).limit(params.size)
-
         result = await self.db.execute(query)
         reports = result.scalars().all()
-        return [self._to_response(r, [rs.stock for rs in r.report_stocks]) for r in reports]
+        items = [self._to_response(r, [rs.stock for rs in r.report_stocks]) for r in reports]
+        return PaginatedResponse(items=items, total=total, page=params.page, size=params.size, pages=math.ceil(total / params.size) if total else 0)
 
     async def get_report(self, report_id: UUID, user_id: UUID) -> ReportDetailResponse:
         """Get full report detail."""
@@ -105,14 +113,16 @@ class ReportService:
             error_message=report.error_message,
         )
 
-    async def search_reports(self, user_id: UUID, params: ReportSearchParams) -> list[ReportResponse]:
+    async def search_reports(self, user_id: UUID, params: ReportSearchParams) -> PaginatedResponse[ReportResponse]:
         """Full-text search across user's reports."""
+        base_filter = [Report.user_id == user_id, Report.title.ilike(f"%{params.q}%")]
+
+        count_result = await self.db.execute(select(func.count()).select_from(Report).where(*base_filter))
+        total = count_result.scalar_one()
+
         query = (
             select(Report)
-            .where(
-                Report.user_id == user_id,
-                Report.title.ilike(f"%{params.q}%"),
-            )
+            .where(*base_filter)
             .options(selectinload(Report.report_stocks).selectinload(ReportStock.stock))
             .order_by(Report.created_at.desc())
             .offset((params.page - 1) * params.size)
@@ -120,7 +130,8 @@ class ReportService:
         )
         result = await self.db.execute(query)
         reports = result.scalars().all()
-        return [self._to_response(r, [rs.stock for rs in r.report_stocks]) for r in reports]
+        items = [self._to_response(r, [rs.stock for rs in r.report_stocks]) for r in reports]
+        return PaginatedResponse(items=items, total=total, page=params.page, size=params.size, pages=math.ceil(total / params.size) if total else 0)
 
     async def _get_owned(self, report_id: UUID, user_id: UUID) -> Report:
         result = await self.db.execute(

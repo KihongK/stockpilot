@@ -53,9 +53,22 @@ model_cache/
 Thumbs.db
 
 # Project tooling
-.omc/
 *.log
 
 # Alembic
 backend/alembic/versions/*.py
 !backend/alembic/versions/.gitkeep
+
+# OMC runtime state (not source)
+.omc/state/
+.omc/sessions/
+.omc/drafts/
+.omc/project-memory.json
+
+# OMC nested subdirectory state
+**/.omc/
+!/.omc/
+!/.omc/plans/
+!/.omc/plans/**
+!/.omc/specs/
+!/.omc/specs/**

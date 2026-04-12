@@ -11,7 +11,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_current_user, get_db
-from app.models.activity_log import ActivityLog
 from app.models.chat import ChatSession
 from app.models.user import User
 from app.services.activity_service import ActivityService

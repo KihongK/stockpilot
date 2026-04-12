@@ -3,7 +3,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, TYPE_CHECKING
 from uuid import UUID, uuid4
-import asyncio
 
 if TYPE_CHECKING:
     from .llm_router import LLMRouter

@@ -18,15 +18,30 @@ from app.core.exceptions import (
 )
 from app.core.middleware import RateLimitMiddleware
 from app.core.redis import close_redis, get_redis
-from app.routers import agents, auth, chat, cron_jobs, personas, pipelines, reports, secretary, stocks, watchlists, workspaces
+from app.routers import agents, auth, chat, cron_jobs, internal_tools, personas, pipelines, providers, reports, secretary, skills, stocks, watchlists, workspaces
 
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    # Startup
+    # Startup: register all built-in tools
+    import app.tools  # noqa: F401 — triggers @register_tool decorators
     await get_redis()
+
+    # Sync system skills from filesystem to DB (idempotent)
+    from app.core.database import async_session_factory
+    from agents.runtime.skill_registry import SkillRegistry
+    try:
+        async with async_session_factory() as session:
+            count = await SkillRegistry(session).sync_system_skills()
+            await session.commit()
+        import logging
+        logging.getLogger(__name__).info("Synced %d system skills from filesystem", count)
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning("Skill sync failed at startup: %s", exc)
+
     yield
     # Shutdown
     await close_redis()
@@ -43,14 +58,24 @@ def create_app() -> FastAPI:
     )
 
     # CORS
-    origins = ["*"] if settings.CORS_ALLOW_ALL else settings.CORS_ORIGINS
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    # Note: allow_origins=["*"] and allow_credentials=True are mutually exclusive
+    # per the CORS spec — browsers reject credentialed requests with wildcard origins.
+    if settings.CORS_ALLOW_ALL:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_credentials=False,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+    else:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.CORS_ORIGINS,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     # Rate limiting
     app.add_middleware(RateLimitMiddleware, calls_per_minute=settings.RATE_LIMIT_PER_MINUTE)
@@ -75,6 +100,9 @@ def create_app() -> FastAPI:
     app.include_router(pipelines.router, prefix=api_prefix)
     app.include_router(cron_jobs.router, prefix=api_prefix)
     app.include_router(secretary.router, prefix=api_prefix)
+    app.include_router(skills.router, prefix=api_prefix)
+    app.include_router(providers.router, prefix=api_prefix)
+    app.include_router(internal_tools.router, prefix=api_prefix)
 
     @app.get("/health", tags=["health"])
     async def health_check() -> dict:

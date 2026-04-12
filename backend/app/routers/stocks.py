@@ -3,7 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.dependencies import get_current_user, get_db
+from app.dependencies import get_db
+from app.schemas.base import PaginatedResponse
 from app.schemas.stock import (
     PriceHistoryParams,
     PricePoint,
@@ -15,11 +16,11 @@ from app.schemas.stock import (
 router = APIRouter(prefix="/stocks", tags=["stocks"])
 
 
-@router.get("", response_model=list[StockResponse])
+@router.get("", response_model=PaginatedResponse[StockResponse])
 async def list_stocks(
     params: Annotated[StockListParams, Query()],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> list[StockResponse]:
+) -> PaginatedResponse[StockResponse]:
     from app.services.stock_service import StockService
     return await StockService(db).list_stocks(params)
 

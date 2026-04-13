@@ -2,7 +2,7 @@ import json
 from collections.abc import AsyncGenerator
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ForbiddenError, NotFoundError
@@ -120,6 +120,27 @@ class ChatService:
         await self.db.flush()
 
         yield f"data: {json.dumps({'type': 'done'})}\n\n"
+
+    async def list_messages(
+        self, session_id: UUID, user_id: UUID, page: int, size: int
+    ) -> tuple[list[ChatMessage], int]:
+        """List messages for a session with pagination (ASC order)."""
+        await self._get_owned(session_id, user_id)
+
+        count_result = await self.db.execute(
+            select(func.count()).select_from(ChatMessage).where(ChatMessage.session_id == session_id)
+        )
+        total = count_result.scalar_one()
+
+        result = await self.db.execute(
+            select(ChatMessage)
+            .where(ChatMessage.session_id == session_id)
+            .order_by(ChatMessage.created_at.asc())
+            .offset((page - 1) * size)
+            .limit(size)
+        )
+        messages = list(result.scalars().all())
+        return messages, total
 
     async def _get_owned(self, session_id: UUID, user_id: UUID) -> ChatSession:
         result = await self.db.execute(

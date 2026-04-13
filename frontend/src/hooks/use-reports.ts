@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/auth-store';
 import { apiClient } from '@/lib/api-client';
 import type { Report, ReportDetail, PaginatedResponse } from '@/types/api';
 
@@ -19,6 +20,7 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 }
 
 export function useReports(params: ReportListParams = {}) {
+  const accessToken = useAuthStore((s) => s.tokens?.accessToken);
   const query = buildQuery({
     status: params.status,
     stock_symbol: params.stockSymbol,
@@ -30,14 +32,16 @@ export function useReports(params: ReportListParams = {}) {
   return useQuery({
     queryKey: ['reports', params],
     queryFn: () => apiClient.get<PaginatedResponse<Report>>(`/reports${query}`),
+    enabled: !!accessToken,
   });
 }
 
 export function useReport(id: string) {
+  const accessToken = useAuthStore((s) => s.tokens?.accessToken);
   return useQuery({
     queryKey: ['report', id],
     queryFn: () => apiClient.get<ReportDetail>(`/reports/${id}`),
-    enabled: !!id,
+    enabled: !!accessToken && !!id,
   });
 }
 

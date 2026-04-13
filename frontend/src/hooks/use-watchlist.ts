@@ -1,19 +1,23 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/auth-store';
 import { apiClient } from '@/lib/api-client';
 import type { Watchlist, Alert } from '@/types/api';
 
 export function useWatchlists() {
+  const accessToken = useAuthStore((s) => s.tokens?.accessToken);
   return useQuery({
     queryKey: ['watchlists'],
     queryFn: () => apiClient.get<Watchlist[]>('/watchlists'),
+    enabled: !!accessToken,
   });
 }
 
 export function useWatchlist(id: string) {
+  const accessToken = useAuthStore((s) => s.tokens?.accessToken);
   return useQuery({
     queryKey: ['watchlist', id],
     queryFn: () => apiClient.get<Watchlist>(`/watchlists/${id}`),
-    enabled: !!id,
+    enabled: !!accessToken && !!id,
   });
 }
 
@@ -40,9 +44,11 @@ export function useRemoveFromWatchlist() {
 }
 
 export function useAlerts() {
+  const accessToken = useAuthStore((s) => s.tokens?.accessToken);
   return useQuery({
     queryKey: ['alerts'],
     queryFn: () => apiClient.get<Alert[]>('/alerts'),
+    enabled: !!accessToken,
   });
 }
 

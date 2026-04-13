@@ -22,9 +22,9 @@
 
 | # | 이슈 | 위치 | 상태 |
 |---|------|------|------|
-| 7 | 채팅 메시지 GET 엔드포인트 없음 | `backend/app/routers/chat.py` | OPEN |
-| 8 | React Query 훅 auth 가드 누락 (useWatchlists, useAlerts, useReports) | `frontend/src/hooks/` | OPEN |
-| 9 | `/stocks/market/news` 엔드포인트 없음 — 시장 뉴스 위젯 빈 상태 | 백엔드 라우터 미구현 | OPEN |
+| 7 | 채팅 메시지 GET 엔드포인트 없음 | `backend/app/routers/chat.py` | FIXED |
+| 8 | React Query 훅 auth 가드 누락 (useWatchlists, useAlerts, useReports) | `frontend/src/hooks/` | FIXED |
+| 9 | `/stocks/market/news` 엔드포인트 없음 — 시장 뉴스 위젯 빈 상태 | 백엔드 라우터 미구현 | FIXED |
 | 10 | Phase 4 통합 갭 — SkillRegistry 경로 오류(`backend/skills/`) 및 lifespan 미호출로 skills 테이블 빈 상태 | `backend/agents/runtime/skill_registry.py`, `backend/app/main.py` | FIXED |
 | 11 | Phase 4 통합 갭 — `/api/v1/agents` 라우터가 filesystem `sub_agents/*.md` 미연동(stub 응답) | `backend/app/routers/agents.py` | FIXED |
 | 12 | Phase 4 통합 갭 — `skill_loader.glob("*.md")`가 하위 디렉터리 미재귀 + README.md 포함 | `backend/agents/runtime/skill_loader.py`, `agent_loader.py` | FIXED |

@@ -8,11 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
 from app.models.financial_statement import FinancialStatement
+from app.models.news_article import NewsArticle
 from app.models.stock import Stock
 from app.models.stock_price import StockPrice, StockPriceRealtime
 from app.schemas.base import PaginatedResponse
 from app.schemas.stock import (
     FinancialSummary,
+    MarketNewsParams,
+    NewsResponse,
     PriceHistoryParams,
     PricePoint,
     StockDetailResponse,
@@ -101,6 +104,16 @@ class StockService:
             )
             for r in rows.scalars().all()
         ]
+
+    async def get_market_news(self, params: MarketNewsParams) -> list[NewsResponse]:
+        """Get market-wide news (articles not tied to a specific stock)."""
+        result = await self.db.execute(
+            select(NewsArticle)
+            .where(NewsArticle.stock_id.is_(None))
+            .order_by(NewsArticle.published_at.desc())
+            .limit(params.size)
+        )
+        return [NewsResponse.model_validate(a) for a in result.scalars().all()]
 
     async def get_financials(self, symbol: str) -> list[dict]:
         """Get all financial statements for a symbol."""

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -60,3 +60,15 @@ class PriceHistoryParams(BaseSchema):
     start_date: date | None = None
     end_date: date | None = None
     interval: Literal["day", "week", "month"] = "day"
+
+
+class NewsResponse(BaseSchema):
+    id: UUID
+    title: str
+    source: str
+    source_url: str
+    published_at: datetime
+
+
+class MarketNewsParams(BaseSchema):
+    size: int = Field(default=20, ge=1, le=100)

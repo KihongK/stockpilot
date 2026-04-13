@@ -1,4 +1,4 @@
-.PHONY: up down dev build migrate seed logs clean test-backend test-frontend lint
+.PHONY: up down dev build migrate seed logs clean test-backend test-frontend lint format
 
 up:
 	docker compose up -d
@@ -13,10 +13,10 @@ build:
 	docker compose build
 
 migrate:
-	cd backend && alembic upgrade head
+	cd backend && uv run alembic upgrade head
 
 seed:
-	python scripts/seed_stocks.py
+	uv run python scripts/seed_stocks.py
 
 logs:
 	docker compose logs -f
@@ -25,10 +25,13 @@ clean:
 	docker compose down -v
 
 test-backend:
-	cd backend && python -m pytest
+	cd backend && uv run pytest
 
 test-frontend:
 	cd frontend && pnpm test
 
 lint:
-	cd backend && ruff check . && cd ../frontend && pnpm lint
+	cd backend && uv run ruff check . && cd ../frontend && pnpm lint
+
+format:
+	cd backend && uv run ruff format .

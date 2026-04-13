@@ -1,14 +1,17 @@
+import math
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
+from app.schemas.base import PaginatedResponse
 from app.schemas.chat import (
     ChatMessageRequest,
+    ChatMessageResponse,
     ChatSessionCreate,
     ChatSessionResponse,
 )
@@ -53,6 +56,29 @@ async def delete_session(
 ) -> None:
     from app.services.chat_service import ChatService
     await ChatService(db).delete_session(session_id, current_user.id)
+
+
+@router.get(
+    "/sessions/{session_id}/messages",
+    response_model=PaginatedResponse[ChatMessageResponse],
+)
+async def list_messages(
+    session_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=100),
+) -> PaginatedResponse[ChatMessageResponse]:
+    from app.services.chat_service import ChatService
+
+    messages, total = await ChatService(db).list_messages(session_id, current_user.id, page, size)
+    return PaginatedResponse(
+        items=[ChatMessageResponse.model_validate(m) for m in messages],
+        total=total,
+        page=page,
+        size=size,
+        pages=math.ceil(total / size) if total > 0 else 0,
+    )
 
 
 @router.post("/sessions/{session_id}/messages")

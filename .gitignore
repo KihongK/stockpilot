@@ -56,8 +56,6 @@ Thumbs.db
 *.log
 
 # Alembic
-backend/alembic/versions/*.py
-!backend/alembic/versions/.gitkeep
 
 # OMC runtime state (not source)
 .omc/state/

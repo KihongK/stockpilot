@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/auth-store';
 import { apiClient } from '@/lib/api-client';
 import type { Stock, StockDetail, PricePoint, PaginatedResponse } from '@/types/api';
 
@@ -25,6 +26,7 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 }
 
 export function useStocks(params: StockListParams = {}) {
+  const accessToken = useAuthStore((s) => s.tokens?.accessToken);
   const query = buildQuery({
     q: params.q,
     market: params.market,
@@ -36,18 +38,21 @@ export function useStocks(params: StockListParams = {}) {
   return useQuery({
     queryKey: ['stocks', params],
     queryFn: () => apiClient.get<PaginatedResponse<Stock>>(`/stocks${query}`),
+    enabled: !!accessToken,
   });
 }
 
 export function useStock(symbol: string) {
+  const accessToken = useAuthStore((s) => s.tokens?.accessToken);
   return useQuery({
     queryKey: ['stock', symbol],
     queryFn: () => apiClient.get<StockDetail>(`/stocks/${symbol}`),
-    enabled: !!symbol,
+    enabled: !!accessToken && !!symbol,
   });
 }
 
 export function usePriceHistory(symbol: string, params: PriceHistoryParams = {}) {
+  const accessToken = useAuthStore((s) => s.tokens?.accessToken);
   const query = buildQuery({
     start_date: params.startDate,
     end_date: params.endDate,
@@ -57,6 +62,6 @@ export function usePriceHistory(symbol: string, params: PriceHistoryParams = {})
   return useQuery({
     queryKey: ['priceHistory', symbol, params],
     queryFn: () => apiClient.get<PricePoint[]>(`/stocks/${symbol}/prices${query}`),
-    enabled: !!symbol,
+    enabled: !!accessToken && !!symbol,
   });
 }

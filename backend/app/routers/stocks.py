@@ -3,9 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.dependencies import get_db
+from app.dependencies import get_db, get_current_user
+from app.models.user import User
 from app.schemas.base import PaginatedResponse
 from app.schemas.stock import (
+    MarketNewsParams,
+    NewsResponse,
     PriceHistoryParams,
     PricePoint,
     StockDetailResponse,
@@ -23,6 +26,16 @@ async def list_stocks(
 ) -> PaginatedResponse[StockResponse]:
     from app.services.stock_service import StockService
     return await StockService(db).list_stocks(params)
+
+
+@router.get("/market/news", response_model=list[NewsResponse])
+async def get_market_news(
+    params: Annotated[MarketNewsParams, Query()],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _: Annotated[User, Depends(get_current_user)],
+) -> list[NewsResponse]:
+    from app.services.stock_service import StockService
+    return await StockService(db).get_market_news(params)
 
 
 @router.get("/{symbol}", response_model=StockDetailResponse)

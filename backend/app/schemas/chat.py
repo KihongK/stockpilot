@@ -32,6 +32,7 @@ class ChatMessageRequest(BaseSchema):
 
 class ChatMessageResponse(BaseSchema):
     id: UUID
+    session_id: UUID
     role: str
     content: str
     agent_context: dict | None

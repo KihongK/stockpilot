@@ -98,6 +98,29 @@ cp .env.example .env
 # - JWT_SECRET_KEY: 프로덕션 배포 시 반드시 변경
 ```
 
+#### 필수 키 생성 (최초 1회)
+
+`SIDECAR_TOKEN` — Codex sidecar 인증 토큰:
+```bash
+openssl rand -hex 32
+```
+
+`ENCRYPTION_KEY` — 프로바이더 자격증명 Fernet 암호화 키:
+```bash
+cd backend && uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+> **주의**: `ENCRYPTION_KEY`는 분실 시 저장된 모든 프로바이더 자격증명을 복호화할 수 없습니다. 프로덕션 배포 전에 반드시 교체하고 안전하게 보관하세요.
+
+#### 최초 실행 후 DB 마이그레이션
+
+인프라가 올라온 후 반드시 실행:
+```bash
+make migrate       # Alembic upgrade head — 모든 테이블 생성
+```
+
+> **참고 (선택)**: `make seed-skills` — 시스템 스킬 마크다운 파일을 DB에 동기화합니다. 백엔드 startup 시 자동으로 실행되므로 CI 부트스트래핑용으로만 필요합니다. (OPTIONAL)
+
 ### 2. Docker로 인프라 실행
 
 ```bash

@@ -13,6 +13,13 @@
 - Frontend `next.config.ts`: `dotenv`로 상위 `../.env` 로드
 - `CORS_ORIGINS`: JSON 배열 형식 필수 `["http://localhost:3000"]`
 
+## Recent Changes (2026-04-13) — Infra Polish
+
+- **Makefile**: `test-backend`, `lint`, `migrate` targets now use `uv run` prefix (fixes Permission denied / ruff not found errors on macOS)
+- **Makefile**: Added `format` target (`uv run ruff format .`)
+- **`.env.example`**: Improved `SIDECAR_TOKEN` and `ENCRYPTION_KEY` comments — added generation one-liners and production warnings
+- **`README.md`**: Added "필수 키 생성" subsection with Fernet/sidecar token generation commands, `make migrate` first-run note, and optional `make seed-skills` CI note
+
 ## Recent Changes (2026-04-13) — Phase 4 Integration Smoke Test
 
 - **Integration smoke test passed** end-to-end on local stack:

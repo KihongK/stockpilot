@@ -20,6 +20,7 @@ class Stock(Base):
     industry: Mapped[str | None] = mapped_column(String(100), nullable=True)
     listing_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    dart_corp_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

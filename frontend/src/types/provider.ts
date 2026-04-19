@@ -17,10 +17,8 @@ export interface ProviderTestResult {
   detail: string | null;
 }
 
-// Well-known provider slugs
+// Stored credential lanes for the V1 settings surface
 export const KNOWN_PROVIDERS = [
-  { slug: 'anthropic', label: 'Anthropic (Claude)' },
-  { slug: 'openai', label: 'OpenAI' },
-  { slug: 'vllm', label: 'vLLM (로컬)' },
-  { slug: 'cohere', label: 'Cohere' },
+  { slug: 'openai', label: 'OpenAI / Codex' },
+  { slug: 'claude', label: 'Claude' },
 ] as const;

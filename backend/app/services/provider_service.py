@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.provider_credential import ProviderCredential
+from app.provider_labels import credential_lookup_candidates, normalize_credential_provider
 from app.schemas.provider import ProviderCredentialResponse, ProviderTestResponse
 from app.services.credential_service import CredentialService
 
@@ -29,10 +30,23 @@ class ProviderService:
         await self._cred_svc.delete(user_id, provider)
 
     async def test_credential(self, user_id: UUID, provider: str) -> ProviderTestResponse:
-        """Validate stored credential by pinging the codex sidecar auth test endpoint."""
-        token = await self._cred_svc.get_token(user_id, provider)
+        """Validate stored credential against the codex-sidecar auth test endpoint."""
+        provider_name = normalize_credential_provider(provider)
+        if provider_name != "openai":
+            return ProviderTestResponse(
+                provider=provider_name,
+                valid=False,
+                detail=(
+                    "Only OpenAI / Codex credentials are sidecar-tested in V1; "
+                    "Claude credentials are stored but not validated through codex-sidecar."
+                ),
+            )
+
+        token = await self._cred_svc.get_token(user_id, provider_name)
         if token is None:
-            return ProviderTestResponse(provider=provider, valid=False, detail="No credential stored")
+            return ProviderTestResponse(
+                provider=provider_name, valid=False, detail="No credential stored"
+            )
 
         settings = get_settings()
         sidecar_url = settings.CODEX_SIDECAR_URL
@@ -44,32 +58,42 @@ class ProviderService:
                     f"{sidecar_url}/v1/auth/test",
                     headers={
                         "X-Sidecar-Token": sidecar_token,
-                        "Authorization": f"Bearer {token}",
                     },
-                    json={"provider": provider},
+                    json={"codex_token": token},
                 )
             if resp.status_code == 200:
+                payload = resp.json()
+                if not isinstance(payload, dict):
+                    payload = {}
+                if payload.get("valid") is True:
+                    await self._mark_validated(user_id, provider_name)
+                    return ProviderTestResponse(provider=provider_name, valid=True)
                 # Mark as validated
-                await self._mark_validated(user_id, provider)
-                return ProviderTestResponse(provider=provider, valid=True)
+                detail = payload.get("error")
+                if detail is not None and not isinstance(detail, str):
+                    detail = str(detail)
+                detail = detail or "Token validation failed"
+                return ProviderTestResponse(provider=provider_name, valid=False, detail=detail)
             return ProviderTestResponse(
-                provider=provider, valid=False, detail=f"Sidecar returned {resp.status_code}"
+                provider=provider_name, valid=False, detail=f"Sidecar returned {resp.status_code}"
             )
         except httpx.RequestError as exc:
             return ProviderTestResponse(
-                provider=provider, valid=False, detail=f"Sidecar unreachable: {exc}"
+                provider=provider_name, valid=False, detail=f"Sidecar unreachable: {exc}"
             )
 
     async def _mark_validated(self, user_id: UUID, provider: str) -> None:
         from sqlalchemy import select
 
+        lookup_candidates = credential_lookup_candidates(provider)
         result = await self.db.execute(
             select(ProviderCredential).where(
                 ProviderCredential.user_id == user_id,
-                ProviderCredential.provider == provider,
+                ProviderCredential.provider.in_(lookup_candidates),
             )
         )
-        cred = result.scalar_one_or_none()
-        if cred:
+        creds = list(result.scalars().all())
+        for cred in creds:
             cred.last_validated_at = datetime.now(timezone.utc)
+        if creds:
             await self.db.flush()

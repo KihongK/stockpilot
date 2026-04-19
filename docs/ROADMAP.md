@@ -1,6 +1,6 @@
 # StockPilot 개발 로드맵
 
-> 최종 업데이트: 2026-04-10
+> 최종 업데이트: 2026-04-20
 
 ## 전체 현황
 
@@ -88,7 +88,7 @@ Phase 10 ░░░░░░░░░░░░░░░░░░░░  미착수
 |------|------|
 | **DART 재무제표 수집기** | `dart_collector.py` — DART OpenAPI 연동, 분기 재무제표 파싱, DB 저장 |
 | **주가 일봉 수집기** | `price_collector.py` — pykrx 라이브러리로 KOSPI/KOSDAQ 일봉 OHLCV 수집 |
-| **뉴스 수집기** | `news_collector.py` — 네이버 뉴스 크롤링, vLLM 감성 분석 연동 |
+| **뉴스 수집기** | `news_collector.py` — 네이버 뉴스 크롤링, OpenAI-first 감성 분석/요약 연동 (필요 시 local provider 확장) |
 | **증권사 리포트 수집기** | `brokerage_collector.py` — PDF 다운로드 → 텍스트 추출 → BGE-M3 임베딩 → Qdrant 저장 |
 | **임베딩 서비스** | `embedding_service.py` — BGE-M3 sentence-transformers 연동 검증 |
 | **스케줄러 설정** | `scheduler.py` — APScheduler 크론 잡 실제 설정 (수집 주기별) |
@@ -165,7 +165,7 @@ Phase 10 ░░░░░░░░░░░░░░░░░░░░  미착수
 | **SecretaryOrchestrator** | `agents/secretary_orchestrator.py` — 사용자 요청 라우팅, 크로스WS 중계, 활동 종합 정리 |
 | **ManagerOrchestrator** | `agents/manager_orchestrator.py` — 워크스페이스 내 에이전트 태스크 분배, 오케스트레이션 |
 | **DelegationService** | `services/delegation_service.py` — 에이전트 간 태스크 위임 (direct/manager/secretary) |
-| **LLM Router 확장** | `agents/llm_router.py` — 페르소나별 모델 설정 우선순위 적용 |
+| **LLM Router 확장** | `agents/llm_router.py` — OpenAI-first 기본값 + persona별 `openai|claude|local` 설정 우선순위 적용 |
 | **BaseAgent 확장** | `agents/base.py` — persona_id, status 필드 추가 |
 | **Orchestrator 확장** | `agents/orchestrator.py` — AgentContext에 persona 정보 주입 |
 | **6개 도메인 Agent 연결** | 기존 Agent에 persona_id 매핑 |
@@ -187,11 +187,11 @@ Agent 파이프라인을 연결하여 실제 종목 분석 리포트를 생성�
 
 | 항목 | 설명 |
 |------|------|
-| **Financial Agent** | DART 재무제표 조회 → 비율/추세 분석 (Claude API) |
-| **News Agent** | 뉴스 감성 분석 결과 집계 (vLLM) |
-| **Research Agent** | Qdrant RAG로 증권사 리포트 유사 검색 + 합성 (Claude API) |
-| **Analyst Agent** | 3개 Agent 결과 종합 → 리스크 평가 + 투자 인사이트 (Claude API) |
-| **Report Agent** | 최종 구조화 JSON + Markdown 보고서 생성 (Claude API) |
+| **Financial Agent** | DART 재무제표 조회 → 비율/추세 분석 (OpenAI V1 default) |
+| **News Agent** | 뉴스 감성 분석 결과 집계 (OpenAI V1 default, local optional) |
+| **Research Agent** | Qdrant RAG로 증권사 리포트 유사 검색 + 합성 (OpenAI V1 default) |
+| **Analyst Agent** | 3개 Agent 결과 종합 → 리스크 평가 + 투자 인사이트 (OpenAI V1 default, Claude optional) |
+| **Report Agent** | 최종 구조화 JSON + Markdown 보고서 생성 (OpenAI V1 default, Claude optional) |
 | **Worker 연동** | Redis 태스크 큐 → 백그라운드 리포트 생성 |
 | **SSE 진행률** | 리포트 생성 진행률 실시간 스트리밍 |
 | **리포트 UI** | 리포트 목록, 상세 뷰, 진행률 바 프론트엔드 |
@@ -361,5 +361,5 @@ Phase 0 (스켈레톤) ✅
 |------|------|
 | **게임 UI 전환** | 동물의 숲/스타듀밸리 스타일 — 에이전트가 시각적 캐릭터로 표현, 이동하며 대화하는 형태. 현재 백엔드에서 `Persona.config` JSONB에 visual 메타데이터를 지원하여 프론트 전환 시 백엔드 변경 최소화 |
 | **해외 시장 확장** | `market_type` 필드 활용, 데이터 소스 추상화를 통해 NYSE/NASDAQ 등 지원 |
-| **커뮤니티 분석** | 종목토론방 여론 분석 (Community Agent, vLLM) |
+| **커뮤니티 분석** | 종목토론방 여론 분석 (Community Agent, 선택적 provider / 로컬 OpenAI-compatible provider 실험) |
 | **프리미엄 기능** | 사용자 등급별 API 쿼터, 고급 분석 리포트 |

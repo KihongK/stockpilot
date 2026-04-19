@@ -14,8 +14,8 @@ async def test_create_workspace_with_manager(db: AsyncSession):
         name="ws-svc-manager",
         display_name="매니저",
         system_prompt="You manage research.",
-        llm_provider="claude",
-        llm_model="claude-sonnet-4-20250514",
+        llm_provider="openai",
+        llm_model="gpt-5",
         role="manager",
     ))
 
@@ -36,8 +36,8 @@ async def test_add_persona_to_workspace(db: AsyncSession):
         name="ws-add-manager",
         display_name="매니저",
         system_prompt="prompt",
-        llm_provider="claude",
-        llm_model="claude-sonnet-4-20250514",
+        llm_provider="openai",
+        llm_model="gpt-5",
         role="manager",
     ))
 
@@ -51,7 +51,7 @@ async def test_add_persona_to_workspace(db: AsyncSession):
         name="ws-add-agent",
         display_name="에이전트",
         system_prompt="prompt",
-        llm_provider="vllm",
+        llm_provider="local",
         llm_model="EXAONE-3.5",
     ))
 
@@ -70,8 +70,8 @@ async def test_remove_persona_from_workspace(db: AsyncSession):
         name="ws-rm-manager",
         display_name="매니저",
         system_prompt="prompt",
-        llm_provider="claude",
-        llm_model="claude-sonnet-4-20250514",
+        llm_provider="openai",
+        llm_model="gpt-5",
         role="manager",
     ))
 
@@ -85,7 +85,7 @@ async def test_remove_persona_from_workspace(db: AsyncSession):
         name="ws-rm-agent",
         display_name="에이전트",
         system_prompt="prompt",
-        llm_provider="vllm",
+        llm_provider="local",
         llm_model="EXAONE-3.5",
     ))
 
@@ -104,8 +104,8 @@ async def test_update_workspace(db: AsyncSession):
         name="ws-up-manager",
         display_name="매니저",
         system_prompt="prompt",
-        llm_provider="claude",
-        llm_model="claude-sonnet-4-20250514",
+        llm_provider="openai",
+        llm_model="gpt-5",
         role="manager",
     ))
 

@@ -21,7 +21,7 @@ class Persona(Base):
     system_prompt: Mapped[str] = mapped_column(Text, nullable=False)
     llm_provider: Mapped[str] = mapped_column(
         String(20), nullable=False
-    )  # "claude" | "vllm"
+    )  # canonical: "openai" | "claude" | "local" (legacy values normalized in schema/service)
     llm_model: Mapped[str] = mapped_column(String(100), nullable=False)
     persona_type: Mapped[str] = mapped_column(
         String(20), nullable=False

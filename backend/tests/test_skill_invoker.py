@@ -231,3 +231,20 @@ class TestSkillInvokerGetCredential:
         with patch.object(invoker._cred_service, "get_token", new=AsyncMock(return_value=None)):
             result = await invoker.get_credential("openai")
         assert result is None
+
+    @pytest.mark.asyncio
+    async def test_openai_alias_is_forwarded_to_credential_service(self) -> None:
+        from agents.runtime.skill_invoker import SkillInvoker
+
+        user_id = uuid4()
+        invoker = SkillInvoker(db=_make_mock_db(), user_id=user_id)
+
+        with patch.object(
+            invoker._cred_service,
+            "get_token",
+            new=AsyncMock(return_value="secret-token"),
+        ) as mock_get_token:
+            result = await invoker.get_credential("codex")
+
+        assert result == "secret-token"
+        mock_get_token.assert_awaited_once_with(user_id, "codex")

@@ -4,8 +4,9 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
+from app.provider_labels import normalize_persona_provider
 from app.schemas.base import BaseSchema
 
 
@@ -14,27 +15,46 @@ class PersonaCreate(BaseSchema):
     display_name: str = Field(min_length=1, max_length=200)
     avatar: str | None = None
     system_prompt: str = Field(min_length=1)
-    llm_provider: str = Field(pattern=r"^(claude|vllm)$")
+    llm_provider: str = Field(description="Canonical providers: openai, claude, local")
     llm_model: str = Field(min_length=1, max_length=100)
     persona_type: str = Field(default="user_custom", pattern=r"^(system_preset|user_custom)$")
     role: str = Field(default="agent", pattern=r"^(secretary|manager|agent)$")
     workspace_id: UUID | None = None
     config: dict = Field(default_factory=dict)
 
+    @field_validator("llm_provider")
+    @classmethod
+    def _normalize_llm_provider(cls, value: str) -> str:
+        return normalize_persona_provider(value)
+
 
 class PersonaUpdate(BaseSchema):
     display_name: str | None = Field(None, min_length=1, max_length=200)
     avatar: str | None = None
     system_prompt: str | None = Field(None, min_length=1)
-    llm_provider: str | None = Field(None, pattern=r"^(claude|vllm)$")
+    llm_provider: str | None = Field(
+        None, description="Canonical providers: openai, claude, local"
+    )
     llm_model: str | None = Field(None, min_length=1, max_length=100)
     config: dict | None = None
     is_active: bool | None = None
 
+    @field_validator("llm_provider")
+    @classmethod
+    def _normalize_llm_provider(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return normalize_persona_provider(value)
+
 
 class PersonaModelUpdate(BaseSchema):
-    llm_provider: str = Field(pattern=r"^(claude|vllm)$")
+    llm_provider: str = Field(description="Canonical providers: openai, claude, local")
     llm_model: str = Field(min_length=1, max_length=100)
+
+    @field_validator("llm_provider")
+    @classmethod
+    def _normalize_llm_provider(cls, value: str) -> str:
+        return normalize_persona_provider(value)
 
 
 class PersonaResponse(BaseSchema):
@@ -52,6 +72,11 @@ class PersonaResponse(BaseSchema):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("llm_provider", mode="before")
+    @classmethod
+    def _normalize_llm_provider(cls, value: str) -> str:
+        return normalize_persona_provider(value)
 
 
 class PersonaStatusResponse(BaseSchema):

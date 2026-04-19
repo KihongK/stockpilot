@@ -2,7 +2,10 @@
 
 **프로젝트**: StockPilot  
 **작성일**: 2026-04-11  
-**상태**: Draft
+**상태**: Draft (historical multi-provider exploration; current V1 defaults are OpenAI/Codex-first)
+
+> **정렬 메모 (2026-04-20)**
+> 이 문서는 OpenAI/Codex-first V1 정렬 이전에 작성된 멀티 프로바이더 설계 초안이다. 아래의 Claude/vLLM 중심 예시는 **확장 시나리오 또는 역사적 맥락**으로 읽어야 하며, 현재 제품 기본 경로는 OpenAI/Codex-first + codex-sidecar 아키텍처다.
 
 ---
 
@@ -11,7 +14,7 @@
 ### 계층 구조
 
 ```
-환경변수 (LLM_CLAUDE_API_KEY, LLM_VLLM_BASE_URL, ...)
+환경변수 (LLM_OPENAI_API_KEY, LLM_CLAUDE_API_KEY, LLM_VLLM_BASE_URL, ...)
            │
            ▼
     load_provider_configs()   ← ProviderConfig 딕셔너리 반환
@@ -61,17 +64,18 @@ class BaseLLMProvider(ABC):
 ### Persona별 프로바이더 지정
 
 `Persona.config` JSONB 필드를 통해 페르소나별로 LLM 프로바이더를 지정할 수 있다.
+제품 계층의 canonical label은 `openai | claude | local` 이며, 레거시 `codex | vllm | sglang | ollama ...` 값은 호환성 매핑으로 정규화한다.
 
 ```json
 {
-  "llm_provider": "claude",
-  "llm_model": "claude-sonnet-4-20250514",
+  "llm_provider": "openai",
+  "llm_model": "gpt-5",
   "temperature": 0.3,
   "max_tokens": 4096
 }
 ```
 
-LLMRouter는 `provider_override` 파라미터로 페르소나 설정을 수용한다:
+LLMRouter는 `provider_override` 파라미터로 페르소나 설정을 수용한다. `local`은 런타임에서 실제 registry key(`vllm`, `sglang`, `ollama`, ...)로 해석된다.
 
 ```python
 response = await llm_router.generate(
@@ -134,30 +138,32 @@ Secondary: HTTP 기반 (REST API)
 
 ## 3. 프로바이더별 팀 역할 매핑
 
+현재 V1에서는 아래 표를 읽을 때 **OpenAI/Codex를 기본 경로**, Claude/로컬 OpenAI-compatible provider를 **선택적 확장 경로**로 해석한다.
+
 | 역할 | 추천 프로바이더 | complexity | 이유 |
 |------|---------------|------------|------|
-| **오케스트레이터 / 리더** | Claude | `complex` | 복잡한 추론, 도구 사용, 팀 오케스트레이션 capability |
-| **쿼리 분류** | vLLM / SGLang | `simple` | 빠른 응답, 낮은 비용, 단순 분류 작업 |
-| **데이터 수집 워커** | vLLM / SGLang | `simple` | 반복적 API 호출, 저비용 요약 |
-| **분석 / 합성** | Claude / GPT-4 | `complex` | 깊은 추론, 다중 소스 통합 |
-| **임베딩 생성** | vLLM (BGE-M3) | — | 로컬 실행, 무료, 고성능 |
-| **코드 리뷰** | OpenAI Codex | `complex` | 코드 특화 모델 |
-| **보고서 생성** | Claude | `complex` | 긴 컨텍스트, 구조화된 출력 |
+| **오케스트레이터 / 리더** | OpenAI (V1 default) | `complex` | V1 기본 경로, Codex-sidecar 및 provider registry와 직접 정렬 |
+| **쿼리 분류** | OpenAI (V1 default) / local | `simple` | V1 기본은 OpenAI, 필요 시 로컬 OpenAI-compatible provider로 비용 최적화 |
+| **데이터 수집 워커** | OpenAI (V1 default) / local | `simple` | 기본 경로는 OpenAI, post-V1 확장으로 로컬 요약 가능 |
+| **분석 / 합성** | OpenAI (V1 default) / Claude | `complex` | 기본 경로는 OpenAI, Claude는 선택적 고추론 확장 |
+| **임베딩 생성** | local | — | 로컬 실행, 무료, 고성능 |
+| **코드 리뷰** | OpenAI / Codex | `complex` | 코드 특화 모델 |
+| **보고서 생성** | OpenAI (V1 default) / Claude | `complex` | 기본 경로는 OpenAI, Claude는 선택적 대안 |
 
 ### StockPilot 현재 에이전트 매핑
 
 ```
 Phase 1 (병렬 데이터 수집)
-├─ FinancialAgent   → vLLM (simple: 수치 추출, 포맷팅)
-├─ NewsAgent        → vLLM (simple: 기사 요약)
-├─ ResearchAgent    → vLLM (simple: 리포트 파싱)
-└─ CommunityAgent   → vLLM (simple: 감성 분류)
+├─ FinancialAgent   → OpenAI (V1 default; 필요 시 local)
+├─ NewsAgent        → OpenAI (V1 default; 필요 시 local)
+├─ ResearchAgent    → OpenAI (V1 default; 필요 시 local)
+└─ CommunityAgent   → optional provider (local / Claude)
 
 Phase 2 (분석)
-└─ AnalystAgent     → Claude (complex: 다중 소스 종합 분석)
+└─ AnalystAgent     → OpenAI (V1 default; Claude optional)
 
 Phase 3 (보고서)
-└─ ReportAgent      → Claude (complex: 구조화된 보고서 생성)
+└─ ReportAgent      → OpenAI (V1 default; Claude optional)
 ```
 
 ---
@@ -193,14 +199,14 @@ provider_registry.register("gemini", GeminiProvider)
 런타임에 `Persona.config`를 변경하면 즉시 다른 모델로 라우팅된다. 재시작 불필요.
 
 ```python
-# Before: Claude로 실행
-persona.config["llm_provider"] = "claude"
+# Before: OpenAI로 실행
+persona.config["llm_provider"] = "openai"
 
-# After: vLLM으로 핫스왑
-persona.config["llm_provider"] = "vllm"
+# After: local로 핫스왑 (runtime이 vllm/sglang 등 실제 local registry key로 해석)
+persona.config["llm_provider"] = "local"
 await db.flush()
 
-# 다음 요청부터 자동으로 vLLM 사용
+# 다음 요청부터 자동으로 local provider 사용
 response = await llm_router.generate(
     messages,
     provider_override=persona.config.get("llm_provider"),
@@ -212,20 +218,20 @@ response = await llm_router.generate(
 ```
 요청 유형별 complexity 라우팅:
 
-1. 분류/필터링 → simple → vLLM (비용 ~$0)
+1. 분류/필터링 → simple → OpenAI (V1 default) 또는 local
    예: "이 쿼리에 어떤 에이전트가 필요한가?"
 
-2. 요약/추출 → simple → vLLM (비용 ~$0)
+2. 요약/추출 → simple → OpenAI (V1 default) 또는 local
    예: 뉴스 기사 요약, 재무 수치 추출
 
-3. 분석/합성 → complex → Claude (비용 $3-15/M tokens)
+3. 분석/합성 → complex → OpenAI (V1 default) 또는 Claude
    예: 투자 분석, 리포트 생성
 
-4. 임베딩 → vLLM (BGE-M3) (비용 $0, 로컬)
+4. 임베딩 → local (BGE-M3) (비용 $0, 로컬)
    예: 유사 종목 검색, RAG 인덱싱
 
-예상 비용 절감: 전체 토큰의 60-70%를 로컬 모델로 처리 시
-               월 비용 70-80% 절감 가능
+예상 비용 절감 논의는 V1 기본 경로를 먼저 고정한 뒤,
+선택적 로컬 provider 오프로드 시나리오에서 검토한다.
 ```
 
 ---

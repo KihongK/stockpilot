@@ -2,51 +2,57 @@
 
 <!-- 변경 사항을 1-3줄로 요약 -->
 
+## Why
+
+<!-- 왜 이 변경이 필요한지 설명 -->
+
 ## Changes
 
 <!-- 주요 변경 파일과 내용을 나열 -->
 
 - 
 
-## Test Results
+## Verification
 
-<!-- 필수: 테스트 실행 결과를 붙여넣으세요 -->
+<!-- 실행한 검증 명령과 결과를 적으세요 -->
 
-```
-# Backend
-make test-backend
-
-# Frontend (UI 변경 시)
-make test-frontend
-
-# Lint
-make lint
-```
+- [ ] `make test-backend`
+- [ ] `make lint`
+- [ ] `cd frontend && pnpm build` (필요 시)
+- [ ] 기타:
 
 <details>
-<summary>테스트 실행 결과 (펼치기)</summary>
+<summary>검증 결과 상세 (펼치기)</summary>
 
-```
-여기에 테스트 결과를 붙여넣으세요
+```text
+여기에 테스트/빌드/린트 결과를 붙여넣으세요.
 ```
 
 </details>
 
-### Checklist
+## UI Changes
+- [ ] UI 변경 없음
+- [ ] UI 변경 있음
 
-- [ ] `make test-backend` 통과
-- [ ] `make lint` 통과
-- [ ] 신규 기능에 대한 테스트 추가
-- [ ] 기존 테스트가 깨지지 않음
+UI 변경이 있는 PR은 **스크린샷 또는 녹화 첨부가 필수**입니다.
 
-## Screenshots / Recordings
-
-<!-- UI 변경이 있는 경우 필수: 스크린샷 또는 화면 녹화를 첨부하세요 -->
-<!-- UI 변경이 없으면 "N/A - 백엔드 전용 변경" 으로 기재 -->
+### Screenshots / Recordings (UI 변경 시 필수)
+<!-- UI 변경이 없으면 N/A로 적으세요 -->
 
 | Before | After |
 |--------|-------|
 |        |       |
+
+추가 메모:
+- 변경된 화면/컴포넌트:
+- 반응형/상태별 확인 내용:
+- 스크린샷 첨부가 어렵다면 이유:
+
+## Risks / Follow-ups
+
+<!-- 남아 있는 리스크나 후속 작업 -->
+
+- 
 
 ## Related Issues
 
@@ -56,3 +62,10 @@ make lint
 
 <!-- 리뷰어가 특별히 확인해야 할 부분 -->
 
+## Checklist
+- [ ] 변경 내용을 명확히 설명했다
+- [ ] 검증 명령과 결과를 적었다
+- [ ] 필요 시 테스트를 추가했다
+- [ ] 기존 테스트/동작을 깨지 않았다
+- [ ] UI 변경이 있다면 스크린샷 또는 녹화를 첨부했다
+- [ ] UI 변경인데 스크린샷을 첨부하지 못했다면 이유를 본문에 적었다

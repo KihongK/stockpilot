@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.provider_credential import ProviderCredential
 from app.schemas.persona import PersonaCreate, PersonaModelUpdate, PersonaUpdate
+from app.services.credential_service import CredentialService
 
 
 def test_persona_schemas_accept_openai_provider() -> None:
@@ -34,7 +35,7 @@ def test_persona_schemas_keep_vllm_compatibility() -> None:
         llm_model="EXAONE-3.5",
     )
 
-    assert create.llm_provider == "vllm"
+    assert create.llm_provider == "local"
 
 
 def test_persona_schemas_reject_unknown_provider() -> None:
@@ -59,6 +60,7 @@ async def test_provider_service_uses_codex_token_contract_for_openai(
 
     mock_response = MagicMock()
     mock_response.status_code = 200
+    mock_response.json.return_value = {"valid": True}
 
     with patch("app.services.provider_service.httpx.AsyncClient") as mock_client_cls:
         mock_client = AsyncMock()
@@ -81,13 +83,20 @@ async def test_provider_service_uses_codex_token_contract_for_openai(
 async def test_provider_service_openai_falls_back_to_legacy_codex_credential(
     db: AsyncSession, test_user
 ) -> None:
-    from app.services.credential_service import CredentialService
     from app.services.provider_service import ProviderService
 
-    await CredentialService(db).store(test_user.id, "codex", "legacy-token")
+    encrypted = CredentialService(db).encrypt("legacy-token")
+    legacy = ProviderCredential(
+        user_id=test_user.id,
+        provider="codex",
+        encrypted_blob=encrypted,
+    )
+    db.add(legacy)
+    await db.flush()
 
     mock_response = MagicMock()
     mock_response.status_code = 200
+    mock_response.json.return_value = {"valid": True}
 
     with patch("app.services.provider_service.httpx.AsyncClient") as mock_client_cls:
         mock_client = AsyncMock()

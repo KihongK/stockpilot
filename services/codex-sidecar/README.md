@@ -81,6 +81,8 @@ Validate a user's OpenAI/Codex token.
 
 **Response:** `{ "valid": true }`
 
+StockPilot's backend treats `openai` as the canonical credential label for V1 and accepts the legacy `codex` label via compatibility mapping. This endpoint only validates that OpenAI/Codex token lane; Claude credentials are stored separately and are not tested through `codex-sidecar`.
+
 ---
 
 ## Development

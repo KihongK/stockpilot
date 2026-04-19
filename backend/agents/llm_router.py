@@ -7,6 +7,7 @@ from .providers import (
     load_provider_configs,
     provider_registry,
 )
+from app.provider_labels import normalize_runtime_provider_name
 
 
 class ComplexityLevel(str, Enum):
@@ -35,7 +36,11 @@ class LLMRouter:
     ) -> LLMResponse:
         """Route to a provider by complexity or explicit name."""
         if provider_override:
-            provider = self.registry.get_by_name(provider_override)
+            provider_name = normalize_runtime_provider_name(
+                provider_override,
+                available_provider_names=self._configs.keys(),
+            )
+            provider = self.registry.get_by_name(provider_name)
             if provider is None:
                 raise ValueError(f"Provider not found: {provider_override!r}")
         else:

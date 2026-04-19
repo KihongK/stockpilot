@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.provider_credential import ProviderCredential
+from app.provider_labels import credential_lookup_candidates, normalize_credential_provider
 
 
 class CredentialService:
@@ -21,15 +22,22 @@ class CredentialService:
 
     async def store(self, user_id: UUID, provider: str, token: str) -> ProviderCredential:
         """Encrypt and store (or replace) a provider token."""
+        provider_name = normalize_credential_provider(provider)
+        lookup_candidates = credential_lookup_candidates(provider_name)
         result = await self.db.execute(
             select(ProviderCredential).where(
                 ProviderCredential.user_id == user_id,
-                ProviderCredential.provider == provider,
+                ProviderCredential.provider.in_(lookup_candidates),
             )
         )
-        existing = result.scalar_one_or_none()
+        existing_rows = list(result.scalars().all())
         encrypted = self.encrypt(token)
+        existing = next(
+            (cred for cred in existing_rows if cred.provider == provider_name),
+            existing_rows[0] if existing_rows else None,
+        )
         if existing:
+            existing.provider = provider_name
             existing.encrypted_blob = encrypted
             existing.last_validated_at = None
             await self.db.flush()
@@ -37,7 +45,7 @@ class CredentialService:
             return existing
         cred = ProviderCredential(
             user_id=user_id,
-            provider=provider,
+            provider=provider_name,
             encrypted_blob=encrypted,
         )
         self.db.add(cred)
@@ -47,30 +55,41 @@ class CredentialService:
 
     async def get_token(self, user_id: UUID, provider: str) -> str | None:
         """Return decrypted token for a user+provider, or None if not stored."""
+        lookup_candidates = credential_lookup_candidates(provider)
         result = await self.db.execute(
             select(ProviderCredential).where(
                 ProviderCredential.user_id == user_id,
-                ProviderCredential.provider == provider,
+                ProviderCredential.provider.in_(lookup_candidates),
             )
         )
-        cred = result.scalar_one_or_none()
-        if cred is None:
-            return None
-        return self.decrypt(cred.encrypted_blob)
+        creds = list(result.scalars().all())
+        for candidate in lookup_candidates:
+            cred = next((row for row in creds if row.provider == candidate), None)
+            if cred is not None:
+                return self.decrypt(cred.encrypted_blob)
+        return None
 
     async def list_credentials(self, user_id: UUID) -> list[ProviderCredential]:
         result = await self.db.execute(
-            select(ProviderCredential).where(ProviderCredential.user_id == user_id)
+            select(ProviderCredential)
+            .where(ProviderCredential.user_id == user_id)
+            .order_by(ProviderCredential.created_at.desc())
         )
-        return list(result.scalars().all())
+        rows = list(result.scalars().all())
+        deduped: dict[str, ProviderCredential] = {}
+        for row in rows:
+            normalized = normalize_credential_provider(row.provider)
+            deduped.setdefault(normalized, row)
+        return list(deduped.values())
 
     async def delete(self, user_id: UUID, provider: str) -> None:
+        lookup_candidates = credential_lookup_candidates(provider)
         result = await self.db.execute(
             select(ProviderCredential).where(
                 ProviderCredential.user_id == user_id,
-                ProviderCredential.provider == provider,
+                ProviderCredential.provider.in_(lookup_candidates),
             )
         )
-        cred = result.scalar_one_or_none()
-        if cred:
+        creds = list(result.scalars().all())
+        for cred in creds:
             await self.db.delete(cred)

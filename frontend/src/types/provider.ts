@@ -17,10 +17,9 @@ export interface ProviderTestResult {
   detail: string | null;
 }
 
-// Well-known provider slugs
+// V1 provider slugs: OpenAI/Codex-first with optional Claude/local lanes
 export const KNOWN_PROVIDERS = [
-  { slug: 'anthropic', label: 'Anthropic (Claude)' },
-  { slug: 'openai', label: 'OpenAI' },
-  { slug: 'vllm', label: 'vLLM (로컬)' },
-  { slug: 'cohere', label: 'Cohere' },
+  { slug: 'openai', label: 'OpenAI / Codex' },
+  { slug: 'claude', label: 'Claude' },
+  { slug: 'local', label: 'Local (OpenAI-compatible)' },
 ] as const;

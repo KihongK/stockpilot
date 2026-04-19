@@ -17,7 +17,7 @@ export default function ProvidersPage() {
   const [deleteTarget, setDeleteTarget] = useState<ProviderCredential | null>(null);
   const [testingProvider, setTestingProvider] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
-  const [newProvider, setNewProvider] = useState('anthropic');
+  const [newProvider, setNewProvider] = useState('openai');
   const [newToken, setNewToken] = useState('');
 
   const handleTest = (provider: string) => {
@@ -54,7 +54,7 @@ export default function ProvidersPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          AI 프로바이더 API 키를 안전하게 저장합니다. (Fernet 암호화)
+          OpenAI/Codex-first V1 자격증명을 안전하게 저장합니다. Claude는 보조 경로이며 로컬 프로바이더는 별도 엔드포인트 설정을 사용합니다. (Fernet 암호화)
         </p>
         <Button size="sm" onClick={() => setShowAdd(true)}>
           <Plus className="h-4 w-4" />

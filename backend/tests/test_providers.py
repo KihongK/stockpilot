@@ -11,10 +11,10 @@ async def test_store_and_retrieve_credential(db: AsyncSession, test_user):
     cred = await svc.store(test_user.id, "codex", "my-secret-token")
 
     assert cred.id is not None
-    assert cred.provider == "codex"
+    assert cred.provider == "openai"
     assert cred.encrypted_blob != b"my-secret-token"  # must be encrypted
 
-    token = await svc.get_token(test_user.id, "codex")
+    token = await svc.get_token(test_user.id, "openai")
     assert token == "my-secret-token"
 
 
@@ -24,7 +24,7 @@ async def test_store_credential_overwrites(db: AsyncSession, test_user):
 
     svc = CredentialService(db)
     await svc.store(test_user.id, "codex", "old-token")
-    await svc.store(test_user.id, "codex", "new-token")
+    await svc.store(test_user.id, "openai", "new-token")
 
     token = await svc.get_token(test_user.id, "codex")
     assert token == "new-token"
@@ -45,7 +45,7 @@ async def test_delete_credential(db: AsyncSession, test_user):
 
     svc = CredentialService(db)
     await svc.store(test_user.id, "codex", "token-to-delete")
-    await svc.delete(test_user.id, "codex")
+    await svc.delete(test_user.id, "openai")
 
     token = await svc.get_token(test_user.id, "codex")
     assert token is None
@@ -60,7 +60,7 @@ async def test_list_credentials(db: AsyncSession, test_user):
 
     creds = await svc.list_credentials(test_user.id)
     providers = [c.provider for c in creds]
-    assert "codex" in providers
+    assert "openai" in providers
 
 
 @pytest.mark.asyncio
@@ -68,7 +68,7 @@ async def test_test_credential_no_stored_token(db: AsyncSession, test_user):
     from app.services.provider_service import ProviderService
 
     svc = ProviderService(db)
-    result = await svc.test_credential(test_user.id, "codex")
+    result = await svc.test_credential(test_user.id, "openai")
 
     assert result.valid is False
     assert "No credential" in result.detail
@@ -84,6 +84,7 @@ async def test_test_credential_sidecar_ok(db: AsyncSession, test_user):
 
     mock_response = MagicMock()
     mock_response.status_code = 200
+    mock_response.json.return_value = {"valid": True}
 
     with patch("app.services.provider_service.httpx.AsyncClient") as mock_client_cls:
         mock_client = AsyncMock()
@@ -93,9 +94,15 @@ async def test_test_credential_sidecar_ok(db: AsyncSession, test_user):
         mock_client_cls.return_value = mock_client
 
         svc = ProviderService(db)
-        result = await svc.test_credential(test_user.id, "codex")
+        result = await svc.test_credential(test_user.id, "openai")
 
     assert result.valid is True
+    assert result.provider == "openai"
+    mock_client.post.assert_awaited_once_with(
+        "http://localhost:4001/v1/auth/test",
+        headers={"X-Sidecar-Token": ""},
+        json={"codex_token": "valid-token"},
+    )
 
 
 @pytest.mark.asyncio
@@ -114,7 +121,17 @@ async def test_test_credential_sidecar_error(db: AsyncSession, test_user):
         mock_client_cls.return_value = mock_client
 
         svc = ProviderService(db)
-        result = await svc.test_credential(test_user.id, "codex")
+        result = await svc.test_credential(test_user.id, "openai")
 
     assert result.valid is False
     assert "unreachable" in result.detail
+
+
+@pytest.mark.asyncio
+async def test_test_credential_unsupported_for_claude(db: AsyncSession, test_user):
+    from app.services.provider_service import ProviderService
+
+    result = await ProviderService(db).test_credential(test_user.id, "claude")
+
+    assert result.valid is False
+    assert "sidecar-tested" in result.detail

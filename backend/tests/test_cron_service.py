@@ -14,7 +14,7 @@ async def _make_persona(db: AsyncSession, name: str) -> object:
             name=name,
             display_name=name,
             system_prompt="test prompt",
-            llm_provider="vllm",
+            llm_provider="local",
             llm_model="EXAONE-3.5",
         )
     )
@@ -69,8 +69,8 @@ async def test_list_cron_jobs(db: AsyncSession):
             name="cron-list-manager",
             display_name="Manager",
             system_prompt="manage",
-            llm_provider="claude",
-            llm_model="claude-sonnet-4-20250514",
+            llm_provider="openai",
+            llm_model="gpt-5",
             role="manager",
         )
     )

@@ -14,7 +14,7 @@ CREATE TYPE agent_status AS ENUM ('queued', 'running', 'completed', 'failed', 'c
 CREATE TYPE agent_type AS ENUM (
     'financial', 'news', 'research', 'community', 'analyst', 'report'
 );
-CREATE TYPE llm_provider AS ENUM ('claude', 'vllm');
+CREATE TYPE llm_provider AS ENUM ('openai', 'local');
 CREATE TYPE alert_type AS ENUM ('price_above', 'price_below', 'percent_change', 'volume_spike');
 CREATE TYPE alert_status AS ENUM ('active', 'triggered', 'disabled');
 CREATE TYPE chat_role AS ENUM ('user', 'assistant', 'system');
@@ -283,7 +283,7 @@ CREATE TABLE agent_tasks (
     chat_message_id UUID,                   -- FK added after chat_messages created
     agent_type      agent_type NOT NULL,
     status          agent_status NOT NULL DEFAULT 'queued',
-    llm_provider    llm_provider,
+    llm_provider    llm_provider,          -- optional normalized inference telemetry
     -- Input/Output
     input_params    JSONB NOT NULL DEFAULT '{}',
     output_data     JSONB,
@@ -302,6 +302,9 @@ CREATE TABLE agent_tasks (
 
 CREATE INDEX idx_agent_tasks_report ON agent_tasks (report_id);
 CREATE INDEX idx_agent_tasks_status ON agent_tasks (status);
+
+COMMENT ON COLUMN agent_tasks.llm_provider IS
+    'Optional normalized inference provider telemetry (openai or local); never inferred from task tier alone.';
 
 -- =============================================================
 -- CHAT SESSIONS

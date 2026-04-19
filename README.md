@@ -17,14 +17,16 @@ Multi-Agent 시스템이 재무제표, 뉴스, 증권사 리포트를 수집/분
 ```
 Frontend:   Next.js 16 · TypeScript · Tailwind CSS · shadcn/ui
 Backend:    FastAPI · Python 3.12 · SQLAlchemy (async) · Alembic
-LLM:        Claude API (복합 분석) + vLLM (단순 분류) 하이브리드
+LLM:        OpenAI API (V1 default) · Codex-style harness-first orchestration
 Vector DB:  Qdrant (BGE-M3 임베딩, 증권사 리포트 RAG)
 DB:         PostgreSQL 16 (파티셔닝, pg_trgm 한글 검색)
 Cache:      Redis 7 (실시간 가격 pub/sub, 태스크 큐, 세션)
-Deploy:     Docker Compose (7 서비스)
+Deploy:     Docker Compose (핵심 6 서비스 + optional legacy local-llm profile)
 ```
 
 ## 시스템 아키텍처
+
+> V1의 기본 경로는 **OpenAI API + Codex-style harness contracts** 입니다. `docker/vllm`은 실험용/사후 확장용 OpenAI-compatible 로컬 엔드포인트로만 남겨두었고, 기본 compose 대상이 아닙니다.
 
 ```
 ┌─────────────────────────────────────────────────────┐
@@ -38,20 +40,20 @@ Deploy:     Docker Compose (7 서비스)
 │  ┌────────────────────────────────────────────┐     │
 │  │  Agent Orchestration Engine                │     │
 │  │  Financial · News · Research · Analyst ·   │     │
-│  │  Report · (Community)                      │     │
-│  │  LLM Router: Claude API ↔ vLLM            │     │
+│  │  Report · (Community, optional post-V1)    │     │
+│  │  Harness-first Router → OpenAI API         │     │
 │  └────────────────────────────────────────────┘     │
 └──┬──────────┬──────────┬──────────┬─────────────────┘
    │          │          │          │
-┌──▼──┐  ┌───▼──┐  ┌───▼───┐  ┌──▼───┐
-│PgSQL│  │Redis │  │Qdrant │  │vLLM  │
-│:5432│  │:6379 │  │:6333  │  │:8080 │
-└─────┘  └──────┘  └───────┘  └──────┘
+┌──▼──┐  ┌───▼──┐  ┌───▼───┐  ┌────▼────┐
+│PgSQL│  │Redis │  │Qdrant │  │OpenAI API│
+│:5432│  │:6379 │  │:6333  │  │ managed │
+└─────┘  └──────┘  └───────┘  └─────────┘
 ```
 
 ## Agent 구성
 
-6개의 AI Agent가 협업하여 종목 분석을 수행합니다:
+핵심 5개의 AI Agent가 V1 기본 경로를 구성하고, Community Agent는 post-V1 확장으로 남겨둡니다:
 
 ```
 Phase 1 (병렬 수집)          Phase 2 (종합)         Phase 3 (보고서)
@@ -67,14 +69,14 @@ Phase 1 (병렬 수집)          Phase 2 (종합)         Phase 3 (보고서)
 └──────────────────┘
 ```
 
-| Agent | LLM | 역할 |
-|-------|-----|------|
-| Financial | Claude | DART 재무제표 분석, 비율/추세 도출 |
-| News | vLLM | 뉴스 감성 분석 (긍정/부정/중립 분류) |
-| Research | Claude | 증권사 리포트 RAG 검색 + 합성 |
-| Community | vLLM | 종목토론방 여론 분석 (선택) |
-| Analyst | Claude | 위 결과 종합, 리스크 평가, 투자 인사이트 |
-| Report | Claude | 구조화된 JSON + Markdown 보고서 생성 |
+| Agent | Runtime | 역할 |
+|-------|---------|------|
+| Financial | OpenAI | DART 재무제표 분석, 비율/추세 도출 |
+| News | OpenAI | 뉴스 감성/요약 분류 (V1 기본 경로) |
+| Research | OpenAI | 증권사 리포트 RAG 검색 + 합성 |
+| Community | Optional / post-V1 | 종목토론방 여론 분석 (선택) |
+| Analyst | OpenAI | 위 결과 종합, 리스크 평가, 투자 인사이트 |
+| Report | OpenAI | 구조화된 JSON + Markdown 보고서 생성 |
 
 ## 빠른 시작
 
@@ -83,14 +85,16 @@ Phase 1 (병렬 수집)          Phase 2 (종합)         Phase 3 (보고서)
 - Docker & Docker Compose
 - Node.js 20+ & pnpm
 - Python 3.12+ & uv
-- (선택) NVIDIA GPU + CUDA (vLLM용)
+- (선택) GPU 또는 self-hosted OpenAI-compatible endpoint (post-V1 실험용)
 
 ### 1. 환경 변수 설정
 
 ```bash
 cp .env.example .env
 # .env 파일을 열어 API 키들을 입력하세요:
-# - CLAUDE_API_KEY: Anthropic API 키 (필수)
+# - OPENAI_API_KEY: OpenAI API 키 (V1 필수)
+# - OPENAI_MODEL: 기본 모델명 (예: gpt-5)
+# - OPENAI_BASE_URL: 기본값 https://api.openai.com/v1
 # - DART_API_KEY: DART OpenAPI 키 (재무제표 수집용)
 # - KIS_APP_KEY / KIS_APP_SECRET: 한국투자증권 API (실시간 시세용, 선택)
 # - JWT_SECRET_KEY: 프로덕션 배포 시 반드시 변경
@@ -99,12 +103,16 @@ cp .env.example .env
 ### 2. Docker로 인프라 실행
 
 ```bash
-# 전체 서비스 기동 (postgres, redis, qdrant, backend, frontend, worker)
+# 기본 V1 서비스 기동 (postgres, redis, qdrant, backend, frontend, worker)
 make up
 
 # 또는 개발 모드 (볼륨 마운트 + 핫 리로드)
 make dev
 ```
+
+> 참고: ChatGPT Plus/Pro 구독은 OpenAI API 사용량 과금과 별개입니다. 필요하면 API 키를 별도로 발급받아야 합니다.
+>
+> 선택 사항: post-V1 실험으로 로컬 OpenAI-compatible 엔드포인트를 붙이려면 `docker compose --profile legacy-local-llm up vllm -d`를 사용하세요.
 
 ### 3. 로컬 개발 (Docker 없이)
 
@@ -174,7 +182,7 @@ stockpilot/
 │   │   └── services/              # 비즈니스 로직 (6 서비스)
 │   ├── agents/                    # AI Agent 오케스트레이션
 │   │   ├── base.py                #   BaseAgent, AgentTask, AgentContext
-│   │   ├── llm_router.py          #   Claude vs vLLM 자동 라우팅
+│   │   ├── llm_router.py          #   OpenAI-first 라우팅 + post-V1 확장 지점
 │   │   ├── orchestrator.py        #   병렬/순차 실행 엔진
 │   │   ├── task_queue.py          #   Redis 태스크 큐
 │   │   └── *_agent.py             #   6개 Agent 구현체
@@ -193,14 +201,14 @@ stockpilot/
 │   ├── nginx/nginx.conf           #   리버스 프록시
 │   ├── postgres/init.sql          #   전체 DDL (15 테이블, 인덱스, 트리거)
 │   ├── qdrant/config.yaml         #   벡터 DB 설정
-│   └── vllm/Dockerfile            #   vLLM + EXAONE 모델
+│   └── vllm/Dockerfile            #   optional legacy OpenAI-compatible local server
 │
 ├── scripts/                       # 유틸리티 스크립트
 │   ├── seed_stocks.py             #   종목 마스터 데이터 시드
 │   ├── init_qdrant.py             #   Qdrant 컬렉션 초기화
 │   └── run_initial_collection.py  #   첫 데이터 수집 실행
 │
-├── docker-compose.yml             # 프로덕션 구성 (7 서비스)
+├── docker-compose.yml             # 프로덕션 구성 (6 core services + optional profile)
 ├── docker-compose.dev.yml         # 개발 오버라이드
 ├── Makefile                       # 공용 명령어
 └── .env.example                   # 환경 변수 템플릿
@@ -282,7 +290,7 @@ pipeline_runs (데이터 파이프라인 이력)
 | DART 재무제표 | 분기 (1/4/7/10월) | PostgreSQL |
 | 주가 일봉 (pykrx) | 매일 16:00 KST | PostgreSQL |
 | 주가 실시간 (KIS WebSocket) | 장중 실시간 | Redis → WebSocket |
-| 네이버 뉴스 | 장중 1시간, 장외 4시간 | PostgreSQL → vLLM 감성분석 |
+| 네이버 뉴스 | 장중 1시간, 장외 4시간 | PostgreSQL → OpenAI 감성/요약 분석 |
 | 증권사 리포트 | 6시간마다 | PostgreSQL + Qdrant (BGE-M3) |
 
 ## 개발 명령어
@@ -304,7 +312,12 @@ make clean           # 볼륨 포함 전체 삭제
 
 | 변수 | 필수 | 설명 |
 |------|------|------|
-| `CLAUDE_API_KEY` | O | Anthropic API 키 |
+| `OPENAI_API_KEY` | O | OpenAI API 키 (`platform.openai.com`, ChatGPT 앱 구독과 별도) |
+| `OPENAI_MODEL` | - | V1 기본 모델명 (기본값 제공) |
+| `OPENAI_BASE_URL` | - | OpenAI API base URL (기본값 `https://api.openai.com/v1`) |
+| `OPENAI_SIMPLE_MODEL` | - | 간단한 분류/요약용 보조 모델 (기본: gpt-5-mini) |
+| `OPENAI_PROJECT` | - | OpenAI 프로젝트 식별자 (선택) |
+| `OPENAI_ORGANIZATION` | - | OpenAI 조직 식별자 (선택) |
 | `DART_API_KEY` | O | DART OpenAPI 키 |
 | `KIS_APP_KEY` | - | 한국투자증권 API (실시간 시세) |
 | `KIS_APP_SECRET` | - | 한국투자증권 API Secret |
@@ -312,7 +325,6 @@ make clean           # 볼륨 포함 전체 삭제
 | `DATABASE_URL` | - | PostgreSQL 접속 URL (기본값 제공) |
 | `REDIS_URL` | - | Redis 접속 URL (기본값 제공) |
 | `QDRANT_URL` | - | Qdrant 접속 URL (기본값 제공) |
-| `VLLM_BASE_URL` | - | vLLM 서버 URL (GPU 없으면 Claude만 사용) |
 
 ## 개발 로드맵
 

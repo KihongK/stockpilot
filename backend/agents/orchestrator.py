@@ -4,7 +4,15 @@ import time
 from uuid import UUID
 from typing import Any
 
-from .base import AgentTask, AgentContext, AgentType, TaskStatus, BaseAgent, AgentError, LLMProvider
+from .base import (
+    AgentTask,
+    AgentContext,
+    AgentType,
+    TaskStatus,
+    BaseAgent,
+    AgentError,
+    LLMProvider,
+)
 from .llm_router import LLMRouter, ComplexityLevel
 
 
@@ -148,11 +156,7 @@ class Orchestrator:
                 task.error_message = f"No agent registered for {task.agent_type}"
                 return task
 
-            # Determine LLM provider
-            complexity = agent.get_llm_complexity()
-            task.llm_provider = (
-                LLMProvider.CLAUDE if complexity == "complex" else LLMProvider.VLLM
-            )
+            complexity = ComplexityLevel(agent.get_inference_tier().value)
 
             for attempt in range(self.MAX_RETRIES + 1):
                 task.retry_count = attempt
@@ -198,7 +202,7 @@ class Orchestrator:
     async def _classify_chat_query(
         self, query: str, stock_symbols: list[str] | None
     ) -> list[AgentType]:
-        """Use vLLM to classify which agents are needed for a chat query."""
+        """Use the lightweight inference tier to classify which agents are needed."""
         classification_prompt = f"""Classify this stock market question. Which data sources are needed?
 Query: {query}
 Stock context: {stock_symbols or 'none'}
@@ -212,7 +216,7 @@ Only include what's actually needed. Examples:
 """
         response = await self.llm_router.completion(
             messages=[{"role": "user", "content": classification_prompt}],
-            complexity=ComplexityLevel.SIMPLE,  # classification = simple task -> vLLM
+            complexity=ComplexityLevel.SIMPLE,  # classification = lightweight routing task
             max_tokens=100,
         )
         try:
@@ -250,7 +254,7 @@ If data is insufficient, say so clearly rather than guessing."""
         ]
         response = await self.llm_router.completion(
             messages=messages,
-            complexity=ComplexityLevel.COMPLEX,  # synthesis = Claude
+            complexity=ComplexityLevel.COMPLEX,  # synthesis = high-reasoning response task
             system_prompt=system_prompt,
             max_tokens=2048,
         )
@@ -259,7 +263,7 @@ If data is insufficient, say so clearly rather than guessing."""
             "agents_invoked": [at.value for at in context.results.keys()],
             "sources": self._extract_sources(context),
             "tokens_used": response.tokens_used,
-            "provider": response.provider,
+            "provider": self._normalize_provider(response.provider),
         }
 
     def _extract_sources(self, context: AgentContext) -> list[str]:
@@ -268,6 +272,10 @@ If data is insufficient, say so clearly rather than guessing."""
             if "sources" in data:
                 sources.extend(data["sources"])
         return sources
+
+    def _normalize_provider(self, provider: str | None) -> str | None:
+        normalized_provider = LLMProvider.normalize(provider)
+        return normalized_provider.value if normalized_provider else None
 
 
 class OrchestratorError(Exception):

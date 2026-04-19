@@ -1,7 +1,7 @@
-version: "3.9"
-
 # Development overrides - use with:
 # docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+# Optional legacy local model endpoint (post-V1 experiments only):
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile legacy-local-llm up
 
 services:
   backend:
@@ -26,7 +26,7 @@ services:
     environment:
       - NODE_ENV=development
 
-  # vLLM is optional for local dev (requires GPU)
+  # Legacy-only local OpenAI-compatible model server; off by default.
   vllm:
     profiles:
-      - gpu
+      - legacy-local-llm

@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,12 +27,20 @@ class Settings(BaseSettings):
     QDRANT_URL: str = "http://localhost:6333"
     QDRANT_API_KEY: str | None = None
 
-    # Claude API
-    CLAUDE_API_KEY: str = ""
-
-    # vLLM (local model)
-    VLLM_BASE_URL: str = "http://localhost:8080/v1"
-    VLLM_MODEL: str = "mistralai/Mistral-7B-Instruct-v0.3"
+    # OpenAI runtime
+    OPENAI_API_KEY: str = ""
+    OPENAI_BASE_URL: str | None = None
+    OPENAI_MODEL: str = "gpt-5"
+    OPENAI_SIMPLE_MODEL: str = "gpt-5-mini"
+    OPENAI_ORGANIZATION: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("OPENAI_ORGANIZATION", "OPENAI_ORG_ID"),
+    )
+    OPENAI_PROJECT: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("OPENAI_PROJECT", "OPENAI_PROJECT_ID"),
+    )
+    OPENAI_TIMEOUT_SECONDS: float = Field(default=120.0, ge=1.0)
 
     # DART (Korea Financial Data)
     DART_API_KEY: str = ""

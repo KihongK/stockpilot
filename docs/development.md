@@ -33,6 +33,9 @@ docker compose up postgres redis qdrant -d
 # 상태 확인
 docker compose ps
 docker compose logs postgres  # DB 초기화 확인
+
+# 선택: post-V1 실험용 로컬 OpenAI-compatible 엔드포인트
+# docker compose --profile legacy-local-llm up vllm -d
 ```
 
 ### 백엔드 로컬 실행
@@ -45,7 +48,8 @@ uv sync
 
 # 환경 변수
 cp .env.example .env
-# .env에서 CLAUDE_API_KEY 등 설정
+# .env에서 OPENAI_API_KEY / OPENAI_MODEL 등 설정
+# ChatGPT 앱 구독과 OpenAI API 과금은 별개입니다.
 
 # DB 마이그레이션
 uv run alembic upgrade head
@@ -296,7 +300,7 @@ class MyAgent(BaseAgent):
     agent_type = AgentType.MY_TYPE  # AgentType enum에 먼저 추가
 
     def get_llm_complexity(self) -> str:
-        """'complex' → Claude, 'simple' → vLLM"""
+        """OpenAI-first router에 전달할 복잡도 힌트."""
         return "complex"
 
     def get_required_context(self) -> list[AgentType]:
@@ -345,15 +349,17 @@ orchestrator = Orchestrator(agents, llm_router)
 
 ### LLM 호출 팁
 
+V1에서는 `simple`/`complex` 모두 OpenAI 계열 호출로 수렴합니다. `OPENAI_BASE_URL`은 post-V1에 self-hosted OpenAI-compatible 엔드포인트를 붙일 때만 바꾸는 것을 권장합니다.
+
 ```python
-# 간단한 분류/추출 → vLLM (비용 0)
+# 간단한 분류/추출 → OpenAI 경량 호출 프로필
 response = await self.llm_router.completion(
     messages=[...],
     complexity="simple",
     max_tokens=100,
 )
 
-# 복잡한 분석/합성/생성 → Claude (유료)
+# 복잡한 분석/합성/생성 → OpenAI 주력 호출 프로필
 response = await self.llm_router.completion(
     messages=[...],
     complexity="complex",

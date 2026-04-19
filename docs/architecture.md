@@ -24,7 +24,7 @@ StockPilot은 한국 주식 시장에 특화된 AI 분석 서비스입니다.
 
 - **한국 주식 우선, 확장 가능한 구조**: 현재는 KOSPI/KOSDAQ 대상이지만 `market_type` 필드와 데이터 소스 추상화를 통해 해외 시장으로 확장 가능
 - **프레임워크 없는 Agent 오케스트레이션**: LangGraph/LangChain 미사용, `BaseAgent` + `Orchestrator` 직접 구현
-- **LLM 하이브리드 라우팅**: 복잡한 분석은 Claude API, 단순 분류/감성분석은 로컬 vLLM으로 비용 최적화
+- **Harness-first, OpenAI-first V1**: V1 happy path는 OpenAI API와 Codex-style tool/prompt contracts를 기준으로 설계하고, generalized BYO/OpenAI-compatible 엔드포인트는 이후 단계로 분리
 - **보고서 저장/검색/비교**: 일회성 분석이 아닌 축적 가능한 리서치 자산
 
 ---
@@ -32,43 +32,43 @@ StockPilot은 한국 주식 시장에 특화된 AI 분석 서비스입니다.
 ## 2. 레이어 아키텍처
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    CLIENT LAYER                          │
-│  Next.js 16 · TypeScript · Tailwind · shadcn/ui         │
-│  Pages: Dashboard, Stock Detail, Reports, Chat, Watch   │
-│  State: TanStack Query (서버) + Zustand (클라이언트)      │
-│  Realtime: WebSocket (시세) + SSE (리포트 진행률, 채팅)   │
-└───────────────────┬──────────────┬──────────────────────┘
-                    │ REST/SSE     │ WebSocket
-┌───────────────────▼──────────────▼──────────────────────┐
-│                    API LAYER                              │
-│  FastAPI · Python 3.12 · async/await                     │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  Routers (7) → Services (6) → Models/Schemas     │   │
-│  └──────────────────────────────────────────────────┘   │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  Agent Orchestration Engine                       │   │
-│  │  Orchestrator → Agent Pool → LLM Router           │   │
-│  └──────────────────────────────────────────────────┘   │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  Background Worker (Redis Queue Consumer)         │   │
-│  └──────────────────────────────────────────────────┘   │
-└──┬──────────┬──────────┬──────────┬─────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                     CLIENT LAYER                             │
+│  Next.js 16 · TypeScript · Tailwind · shadcn/ui             │
+│  Pages: Dashboard, Stock Detail, Reports, Chat, Watch       │
+│  State: TanStack Query (서버) + Zustand (클라이언트)          │
+│  Realtime: WebSocket (시세) + SSE (리포트 진행률, 채팅)       │
+└────────────────────┬──────────────┬─────────────────────────┘
+                     │ REST/SSE     │ WebSocket
+┌────────────────────▼──────────────▼─────────────────────────┐
+│                     API LAYER                                │
+│  FastAPI · Python 3.12 · async/await                        │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │  Routers (7) → Services (6) → Models/Schemas         │   │
+│  └──────────────────────────────────────────────────────┘   │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │  Agent Orchestration Engine                           │   │
+│  │  Orchestrator → Agent Pool → Harness-first Router     │   │
+│  └──────────────────────────────────────────────────────┘   │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │  Background Worker (Redis Queue Consumer)             │   │
+│  └──────────────────────────────────────────────────────┘   │
+└──┬──────────┬──────────┬──────────┬────────────────────────┘
    │          │          │          │
-┌──▼──────────▼──────────▼──────────▼─────────────────────┐
-│                    DATA LAYER                             │
-│  PostgreSQL 16    Redis 7       Qdrant        vLLM       │
-│  · 15 테이블       · 가격 캐시     · 리포트 임베딩  · 감성분석  │
-│  · 파티셔닝        · 세션 관리     · BGE-M3       · 분류     │
-│  · pg_trgm        · 태스크 큐     · 코사인 유사도  · 요약     │
-│  · JSONB          · pub/sub      ·              ·         │
-└──┬──────────────────────────────────────────────────────┘
+┌──▼──────────▼──────────▼──────────┴────────────────────────┐
+│                     DATA LAYER                              │
+│  PostgreSQL 16    Redis 7       Qdrant                      │
+│  · 15 테이블       · 가격 캐시     · 리포트 임베딩            │
+│  · 파티셔닝        · 세션 관리     · BGE-M3                 │
+│  · pg_trgm        · 태스크 큐     · 코사인 유사도            │
+│  · JSONB          · pub/sub      ·                         │
+└──┬─────────────────────────────────────────────────────────┘
    │
-┌──▼──────────────────────────────────────────────────────┐
-│                 EXTERNAL DATA SOURCES                     │
-│  DART OpenAPI    KIS API/pykrx    Naver News    Naver증권 │
-│  (재무제표)       (주가 시세)       (뉴스 크롤링)  (증권사 리포트) │
-└─────────────────────────────────────────────────────────┘
+┌──▼─────────────────────────────────────────────────────────┐
+│             EXTERNAL DATA + MODEL RUNTIMES                 │
+│  DART OpenAPI   KIS API/pykrx   Naver News   Naver증권      │
+│  OpenAI API (V1 default)   Optional OpenAI-compatible endpoint │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -200,11 +200,12 @@ KIS WebSocket → Backend → Redis pub/sub → FastAPI WebSocket → Next.js
 │  · 진행률 보고 (Redis pub/sub → SSE)               │
 └──────────┬──────────────────────────────────────┘
            │
-    ┌──────▼──────┐
-    │  LLM Router │
-    │  Complex →  │──→ Claude API (Sonnet)
-    │  Simple →   │──→ vLLM (EXAONE-3.5-7.8B)
-    └──────┬──────┘
+    ┌───────────────▼───────────────┐
+    │  Harness-first LLM Router      │
+    │  V1 default  → OpenAI API      │
+    │  Optional    → OpenAI-compatible│
+    │               endpoint (post-V1)│
+    └───────────────┬────────────────┘
            │
     ┌──────▼──────────────────────────────────────┐
     │              Agent Pool                       │
@@ -226,7 +227,7 @@ KIS WebSocket → Backend → Redis pub/sub → FastAPI WebSocket → Next.js
 | `BaseAgent` | `agents/base.py` | 모든 Agent의 ABC. `execute()`, `get_llm_complexity()`, `get_required_context()` |
 | `AgentTask` | `agents/base.py` | 작업 단위 (입력/출력, 상태, LLM 프로바이더, 토큰/비용 추적) |
 | `AgentContext` | `agents/base.py` | Agent 간 공유 컨텍스트 (종목, 결과 딕셔너리, 메타데이터) |
-| `LLMRouter` | `agents/llm_router.py` | complexity 기반 Claude/vLLM 분기. 비용 추정 포함 |
+| `LLMRouter` | `agents/llm_router.py` | complexity/intent 기반 OpenAI 모델 선택. post-V1 OpenAI-compatible endpoint 확장 지점 |
 | `Orchestrator` | `agents/orchestrator.py` | 실행 계획 기반 phase별 실행, 재시도, 타임아웃 |
 | `TaskQueue` | `agents/task_queue.py` | Redis 기반 리포트 생성 큐, 진행률 pub/sub |
 
@@ -252,22 +253,22 @@ REPORT_EXECUTION_PLAN = [
 
 | Agent / 작업 | Provider | 이유 |
 |--------------|----------|------|
-| FinancialAgent | **Claude** | 다단계 재무 비율 분석, 추세 서술 |
-| NewsAgent | **vLLM** | 감성 분류 (긍정/부정/중립) — 단순 작업 |
-| ResearchAgent | **Claude** | RAG 멀티 문서 합성, 복합 추론 |
-| CommunityAgent | **vLLM** | 의견 분류 — 단순 작업 |
-| AnalystAgent | **Claude** | 교차 검증, 리스크 평가, 인사이트 도출 |
-| ReportAgent | **Claude** | 장문 구조화 보고서 생성 |
-| 채팅 쿼리 분류 | **vLLM** | 어떤 Agent가 필요한지 JSON 분류 |
-| 채팅 최종 답변 | **Claude** | Agent 결과 기반 합성 답변 |
+| FinancialAgent | **OpenAI** | 다단계 재무 비율 분석, 추세 서술 |
+| NewsAgent | **OpenAI** | 감성 분류/요약 — 동일 provider 내 경량 호출 |
+| ResearchAgent | **OpenAI** | RAG 멀티 문서 합성, 복합 추론 |
+| CommunityAgent | **Optional / post-V1** | 의견 분류 — 기본 V1 경로 밖 |
+| AnalystAgent | **OpenAI** | 교차 검증, 리스크 평가, 인사이트 도출 |
+| ReportAgent | **OpenAI** | 장문 구조화 보고서 생성 |
+| 채팅 쿼리 분류 | **OpenAI** | 어떤 Agent가 필요한지 구조화 분류 |
+| 채팅 최종 답변 | **OpenAI** | Agent 결과 기반 합성 답변 |
 
 ### 채팅 흐름
 
 ```
 사용자 질문
-    → _classify_chat_query() [vLLM]
+    → _classify_chat_query() [OpenAI]
     → 필요한 Agent만 선별 호출 (병렬)
-    → _generate_chat_answer() [Claude] — Agent 결과를 컨텍스트로 전달
+    → _generate_chat_answer() [OpenAI] — Agent 결과를 컨텍스트로 전달
     → SSE 스트리밍 응답
 ```
 
@@ -306,7 +307,7 @@ KIS WebSocket (장중 09:00-15:30 KST)
     → useRealtimePrices(): WebSocket onMessage → React Query 캐시 머지
 ```
 
-### 뉴스 수집 + 감성 분석
+### 뉴스 수집 + 감성/요약 분석
 
 ```
 APScheduler (1시간 간격)
@@ -317,7 +318,7 @@ APScheduler (1시간 간격)
 APScheduler (2시간 간격)
     → NaverNewsCollector.run_sentiment_analysis()
     → 미처리 기사 조회
-    → vLLM으로 감성 분석 (score: -1.0 ~ 1.0, label: positive/negative/neutral)
+    → OpenAI로 감성/요약 분석 (score: -1.0 ~ 1.0, label: positive/negative/neutral)
     → sentiment_score, sentiment_label 업데이트
 ```
 
@@ -375,7 +376,7 @@ CREATE TABLE stock_prices_2026_q1 PARTITION OF stock_prices
   "recommendation": { ... },
   "metadata": {
     "agents_used": ["financial", "news", "research"],
-    "llm_provider": "claude",
+    "llm_provider": "openai",
     "total_tokens": 15000,
     "generation_time_sec": 45
   }
@@ -419,7 +420,7 @@ sentiment_batch:   2시간마다
 청킹: 512 토큰, 50 토큰 오버랩
 임베딩: BGE-M3 (BAAI/bge-m3, 다국어, 벡터 1024차원)
 저장: Qdrant "brokerage_reports" 컬렉션, 코사인 유사도
-검색: ResearchAgent가 종목 관련 청크 검색 → Claude로 합성
+검색: ResearchAgent가 종목 관련 청크 검색 → OpenAI로 합성
 ```
 
 ### Rate Limiting
@@ -445,7 +446,8 @@ sentiment_batch:   2시간마다
 | postgres | postgres:16-alpine | 5432 | 관계형 데이터베이스 |
 | redis | redis:7-alpine | 6379 | 캐시, 큐, pub/sub |
 | qdrant | qdrant/qdrant:latest | 6333 | 벡터 데이터베이스 |
-| vllm | ./docker/vllm (빌드) | 8080 | 로컬 LLM 서버 (GPU 필요) |
+
+`docker/vllm`은 optional legacy artifact입니다. 기본 compose 경로에서는 시작하지 않으며, post-V1에 OpenAI-compatible 로컬 엔드포인트를 실험할 때만 `legacy-local-llm` profile로 사용합니다.
 
 ### 개발 환경 vs 프로덕션
 
@@ -453,7 +455,7 @@ sentiment_batch:   2시간마다
 |------|-----------|---------|
 | 백엔드 | `--reload` 핫 리로드, 볼륨 마운트 | Gunicorn + Uvicorn workers |
 | 프론트엔드 | `next dev` (HMR) | `next build` + `next start` |
-| vLLM | 선택 사항 (Claude만 사용 가능) | GPU 서버에서 실행 |
+| LLM runtime | OpenAI API 기본, 필요 시 `OPENAI_BASE_URL`로 실험적 대체 | OpenAI API primary, 동일 계약 유지 |
 | CORS | 모든 origin 허용 | 특정 도메인만 허용 |
 | DB | 기본 비밀번호 | 강력한 비밀번호 + SSL |
 
@@ -481,16 +483,16 @@ sentiment_batch:   2시간마다
 
 **트레이드오프**: 스트리밍, 체크포인팅 등 고급 기능은 직접 구현해야 함
 
-### ADR-002: Claude + vLLM 하이브리드
+### ADR-002: OpenAI-first, Harness-first V1
 
-**결정**: 작업 복잡도에 따라 Claude API와 로컬 vLLM을 자동 분기
+**결정**: V1 happy path는 OpenAI API 하나로 통일하고, Codex-style harness contracts를 기준으로 에이전트 프롬프트/도구 인터페이스를 정리한다.
 
 **이유**:
-- Claude API 비용 절감 (감성 분류 등 단순 작업은 로컬)
-- 응답 속도 향상 (로컬 vLLM은 네트워크 지연 없음)
-- GPU 미보유 시 Claude-only 폴백 가능
+- 사용자와 개발자가 따라야 할 기본 경로를 하나로 유지할 수 있음
+- GPU/로컬 모델 운영을 기본 요구사항에서 제거해 초기 셋업을 단순화할 수 있음
+- 이후 `OPENAI_BASE_URL`만 바꿔 OpenAI-compatible 엔드포인트로 확장하기 쉬움
 
-**모델 선택**: EXAONE-3.5-7.8B-Instruct (LG AI, 한국어 강점)
+**후속 확장**: `docker/vllm`은 post-V1 실험용 로컬 OpenAI-compatible 엔드포인트로만 유지한다.
 
 ### ADR-003: JSONB로 리포트 콘텐츠 저장
 

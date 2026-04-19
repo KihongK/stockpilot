@@ -21,7 +21,11 @@ class AgentTask(Base):
     )
     agent_type: Mapped[str] = mapped_column(String(30), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued")
-    llm_provider: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    llm_provider: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
+        comment="Optional normalized inference provider telemetry ('openai' or 'local').",
+    )
 
     # Input/Output
     input_params: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)

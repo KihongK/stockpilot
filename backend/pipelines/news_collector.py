@@ -60,13 +60,15 @@ class NaverNewsCollector:
 
     async def run_sentiment_analysis(self, unprocessed_limit: int = 50) -> None:
         """
-        Run sentiment analysis on unprocessed articles using vLLM.
+        Run sentiment analysis on unprocessed articles through the default OpenAI-first LLM lane.
 
         Batch processes articles where is_processed=False.
         """
         # TODO: Implement
         # 1. Query news_articles where is_processed=False (limit=unprocessed_limit)
-        # 2. For each article, call self.llm_router with SIMPLE complexity:
+        # 2. For each article, call self.llm_router with SIMPLE complexity.
+        #    V1 default: OpenAI lightweight sentiment/classification pass.
+        #    Optional post-V1: swap OPENAI_BASE_URL to an OpenAI-compatible endpoint.
         #    Prompt: "Analyze sentiment: {title}\n{content[:1000]}\nReturn JSON: {score, label}"
         # 3. Update article: sentiment_score, sentiment_label, is_processed=True
         raise NotImplementedError

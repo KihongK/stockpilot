@@ -36,7 +36,7 @@ export function RecentReports() {
                 <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
               </div>
             ))
-          : data?.items.map((report) => (
+          : data?.map((report) => (
               <Link
                 key={report.id}
                 href={`/reports/${report.id}`}
@@ -56,7 +56,7 @@ export function RecentReports() {
                 </span>
               </Link>
             ))}
-        {!isLoading && !data?.items.length && (
+        {!isLoading && !data?.length && (
           <div className="px-4 py-6 text-center text-sm text-muted-foreground">
             <p>아직 생성된 리포트가 없습니다</p>
             <Link href="/reports/new" className="mt-1 text-primary hover:underline text-xs">

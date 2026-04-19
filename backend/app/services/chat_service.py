@@ -1,5 +1,3 @@
-import json
-from collections.abc import AsyncGenerator
 from uuid import UUID
 
 from sqlalchemy import select
@@ -11,6 +9,8 @@ from app.models.chat import ChatMessage, ChatSession
 from app.models.stock import Stock
 from app.schemas.chat import (
     ChatMessageRequest,
+    ChatMessageResponse,
+    ChatSessionDetailResponse,
     ChatSessionCreate,
     ChatSessionResponse,
 )
@@ -73,16 +73,24 @@ class ChatService:
             for s in sessions
         ]
 
-    async def get_session(self, session_id: UUID, user_id: UUID) -> ChatSessionResponse:
-        """Get a session with messages."""
+    async def get_session(self, session_id: UUID, user_id: UUID) -> ChatSessionDetailResponse:
+        """Get a session with its message history."""
         session = await self._get_owned(session_id, user_id)
-        return ChatSessionResponse(
-            id=session.id,
-            title=session.title,
-            stock_context=None,
-            message_count=session.message_count,
-            created_at=session.created_at,
-            updated_at=session.updated_at,
+        stock_response = StockResponse.model_validate(session.stock) if session.stock else None
+        ordered_messages = sorted(session.messages, key=lambda message: message.created_at)
+        return ChatSessionDetailResponse(
+            session=ChatSessionResponse(
+                id=session.id,
+                title=session.title,
+                stock_context=stock_response,
+                message_count=session.message_count,
+                created_at=session.created_at,
+                updated_at=session.updated_at,
+            ),
+            messages=[
+                ChatMessageResponse.model_validate(message)
+                for message in ordered_messages
+            ],
         )
 
     async def delete_session(self, session_id: UUID, user_id: UUID) -> None:
@@ -90,10 +98,10 @@ class ChatService:
         session = await self._get_owned(session_id, user_id)
         session.is_active = False
 
-    async def stream_response(
+    async def send_message(
         self, session_id: UUID, user_id: UUID, body: ChatMessageRequest
-    ) -> AsyncGenerator[str, None]:
-        """Stream assistant response as SSE."""
+    ) -> ChatMessageResponse:
+        """Persist a user message and a placeholder assistant response."""
         session = await self._get_owned(session_id, user_id)
 
         # Save user message
@@ -105,10 +113,8 @@ class ChatService:
         self.db.add(user_msg)
         await self.db.flush()
 
-        # TODO: invoke agent orchestrator with body.content
-        # For now, yield a placeholder SSE stream
+        # TODO: invoke aligned agent orchestrator with body.content
         placeholder = "이 기능은 현재 개발 중입니다. AI 에이전트가 곧 활성화됩니다."
-        yield f"data: {json.dumps({'type': 'text', 'content': placeholder})}\n\n"
 
         # Save assistant message
         assistant_msg = ChatMessage(
@@ -119,12 +125,17 @@ class ChatService:
         self.db.add(assistant_msg)
         session.message_count += 2
         await self.db.flush()
-
-        yield f"data: {json.dumps({'type': 'done'})}\n\n"
+        await self.db.refresh(assistant_msg)
+        return ChatMessageResponse.model_validate(assistant_msg)
 
     async def _get_owned(self, session_id: UUID, user_id: UUID) -> ChatSession:
         result = await self.db.execute(
-            select(ChatSession).where(ChatSession.id == session_id)
+            select(ChatSession)
+            .where(ChatSession.id == session_id)
+            .options(
+                selectinload(ChatSession.stock),
+                selectinload(ChatSession.messages),
+            )
         )
         session = result.scalar_one_or_none()
         if session is None:

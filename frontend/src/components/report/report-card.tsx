@@ -75,7 +75,7 @@ export function ReportList() {
     );
   }
 
-  if (!data?.items.length) {
+  if (!data?.length) {
     return (
       <div className="rounded-xl border bg-card p-12 text-center">
         <FileText className="mx-auto h-10 w-10 text-muted-foreground/50" />
@@ -95,7 +95,7 @@ export function ReportList() {
 
   return (
     <div className="space-y-3">
-      {data.items.map((report) => (
+      {data.map((report) => (
         <ReportCard key={report.id} report={report} />
       ))}
     </div>

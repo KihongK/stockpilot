@@ -2,13 +2,13 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
 from app.schemas.chat import (
     ChatMessageRequest,
+    ChatSessionDetailResponse,
     ChatMessageResponse,
     ChatSessionCreate,
     ChatSessionResponse,
@@ -36,12 +36,12 @@ async def list_sessions(
     return await ChatService(db).list_sessions(current_user.id)
 
 
-@router.get("/sessions/{session_id}", response_model=ChatSessionResponse)
+@router.get("/sessions/{session_id}", response_model=ChatSessionDetailResponse)
 async def get_session(
     session_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> ChatSessionResponse:
+) -> ChatSessionDetailResponse:
     from app.services.chat_service import ChatService
     return await ChatService(db).get_session(session_id, current_user.id)
 
@@ -56,17 +56,13 @@ async def delete_session(
     await ChatService(db).delete_session(session_id, current_user.id)
 
 
-@router.post("/sessions/{session_id}/messages")
+@router.post("/sessions/{session_id}/messages", response_model=ChatMessageResponse)
 async def send_message(
     session_id: UUID,
     body: ChatMessageRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> StreamingResponse:
-    """Send a message and receive SSE streamed response."""
+) -> ChatMessageResponse:
+    """Send a message and receive the persisted assistant response."""
     from app.services.chat_service import ChatService
-    return StreamingResponse(
-        ChatService(db).stream_response(session_id, current_user.id, body),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+    return await ChatService(db).send_message(session_id, current_user.id, body)

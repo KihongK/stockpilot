@@ -50,7 +50,7 @@ export function ChatSidebar({ activeSessionId }: ChatSidebarProps) {
           ? Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="h-10 animate-pulse rounded-md bg-muted" />
             ))
-          : data?.items.map((session) => (
+          : data?.map((session) => (
               <Link
                 key={session.id}
                 href={`/chat/${session.id}`}

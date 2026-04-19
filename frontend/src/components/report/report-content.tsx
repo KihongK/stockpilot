@@ -21,14 +21,6 @@ export function ReportContent({ reportId }: ReportContentProps) {
 
   if (!report || report.status !== 'completed') return null;
 
-  const sections = report.contentMarkdown
-    ? [{ title: '', content: report.contentMarkdown }]
-    : report.content
-    ? [
-        { title: '핵심 요약', content: report.content.executiveSummary },
-      ]
-    : [];
-
   return (
     <div className="space-y-6">
       <div className="rounded-xl border bg-card p-6">

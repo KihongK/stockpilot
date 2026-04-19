@@ -1,5 +1,4 @@
 import { ChatSidebar } from '@/components/chat/chat-sidebar';
-import { ChatMessages } from '@/components/chat/chat-messages';
 import { ChatInput } from '@/components/chat/chat-input';
 
 export default function ChatPage() {

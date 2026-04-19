@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { formatKRW, formatNumber } from '@/lib/utils';
+import { formatKRW } from '@/lib/utils';
 import type { FinancialSummary as FinancialSummaryType } from '@/types/api';
 
 interface FinancialSummaryProps {

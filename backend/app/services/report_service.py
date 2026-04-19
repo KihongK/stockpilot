@@ -1,5 +1,6 @@
 import asyncio
 import json
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -133,8 +134,8 @@ class ReportService:
         self,
         report_id: UUID,
         user_id: UUID,
-        is_disconnected: callable,
-    ):
+        is_disconnected: Callable[[], Awaitable[bool]],
+    ) -> AsyncGenerator[str, None]:
         """Yield SSE report status updates for the requested report."""
         await self._get_owned(report_id, user_id)
 
@@ -219,7 +220,7 @@ class ReportService:
         finally:
             await task_queue.close()
 
-    def _to_response(self, report: Report, stocks: list) -> ReportResponse:
+    def _to_response(self, report: Report, stocks: Sequence[Stock | None]) -> ReportResponse:
         return ReportResponse(
             id=report.id,
             title=report.title,

@@ -15,6 +15,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 
+from app.config import get_settings
 from agents.task_queue import TaskQueue
 from agents.orchestrator import Orchestrator, OrchestratorError
 from agents.llm_router import LLMRouter
@@ -168,25 +169,16 @@ async def _save_report_content(db: AsyncSession, report_id: UUID, content: dict)
 
 async def main() -> None:
     """Main worker loop."""
-    database_url = os.environ.get(
-        "DATABASE_URL",
-        "postgresql+asyncpg://stockpilot:stockpilot@localhost:5432/stockpilot",
-    )
-    redis_url = os.environ.get("REDIS_URL", "redis://localhost:6379")
-    claude_api_key = os.environ.get("CLAUDE_API_KEY", "")
-    vllm_base_url = os.environ.get("VLLM_BASE_URL", "http://localhost:8080/v1")
-    vllm_model = os.environ.get("VLLM_MODEL", "LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct")
+    settings = get_settings()
+    database_url = os.environ.get("DATABASE_URL", settings.DATABASE_URL)
+    redis_url = os.environ.get("REDIS_URL", settings.REDIS_URL)
 
     # Set up DB
     engine = create_async_engine(database_url, echo=False)
     async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
-    # Set up LLM router and orchestrator
-    llm_router = LLMRouter(
-        claude_api_key=claude_api_key,
-        vllm_base_url=vllm_base_url,
-        vllm_model=vllm_model,
-    )
+    # Set up LLM router and orchestrator using provider-registry env configuration.
+    llm_router = LLMRouter()
     orchestrator = build_orchestrator(llm_router)
     task_queue = TaskQueue(redis_url=redis_url)
 

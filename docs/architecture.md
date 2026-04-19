@@ -24,7 +24,7 @@ StockPilot은 한국 주식 시장에 특화된 AI 분석 서비스입니다.
 
 - **한국 주식 우선, 확장 가능한 구조**: 현재는 KOSPI/KOSDAQ 대상이지만 `market_type` 필드와 데이터 소스 추상화를 통해 해외 시장으로 확장 가능
 - **프레임워크 없는 Agent 오케스트레이션**: LangGraph/LangChain 미사용, `BaseAgent` + `Orchestrator` 직접 구현
-- **LLM 하이브리드 라우팅**: 복잡한 분석은 Claude API, 단순 분류/감성분석은 로컬 vLLM으로 비용 최적화
+- **OpenAI/Codex-first V1**: V1 기본 경로는 OpenAI provider를 우선 사용하고, Claude/로컬 OpenAI-compatible provider는 선택적 확장 경로로 유지
 - **보고서 저장/검색/비교**: 일회성 분석이 아닌 축적 가능한 리서치 자산
 
 ---
@@ -57,7 +57,7 @@ StockPilot은 한국 주식 시장에 특화된 AI 분석 서비스입니다.
    │          │          │          │
 ┌──▼──────────▼──────────▼──────────▼─────────────────────┐
 │                    DATA LAYER                             │
-│  PostgreSQL 16    Redis 7       Qdrant        vLLM       │
+│  PostgreSQL 16    Redis 7       Qdrant   OpenAI/Codex    │
 │  · 15 테이블       · 가격 캐시     · 리포트 임베딩  · 감성분석  │
 │  · 파티셔닝        · 세션 관리     · BGE-M3       · 분류     │
 │  · pg_trgm        · 태스크 큐     · 코사인 유사도  · 요약     │
@@ -202,8 +202,8 @@ KIS WebSocket → Backend → Redis pub/sub → FastAPI WebSocket → Next.js
            │
     ┌──────▼──────┐
     │  LLM Router │
-    │  Complex →  │──→ Claude API (Sonnet)
-    │  Simple →   │──→ vLLM (EXAONE-3.5-7.8B)
+    │  V1 default │──→ OpenAI provider
+    │  optional   │──→ Claude / local OpenAI-compatible provider
     └──────┬──────┘
            │
     ┌──────▼──────────────────────────────────────┐
@@ -226,7 +226,7 @@ KIS WebSocket → Backend → Redis pub/sub → FastAPI WebSocket → Next.js
 | `BaseAgent` | `agents/base.py` | 모든 Agent의 ABC. `execute()`, `get_llm_complexity()`, `get_required_context()` |
 | `AgentTask` | `agents/base.py` | 작업 단위 (입력/출력, 상태, LLM 프로바이더, 토큰/비용 추적) |
 | `AgentContext` | `agents/base.py` | Agent 간 공유 컨텍스트 (종목, 결과 딕셔너리, 메타데이터) |
-| `LLMRouter` | `agents/llm_router.py` | complexity 기반 Claude/vLLM 분기. 비용 추정 포함 |
+| `LLMRouter` | `agents/llm_router.py` | complexity 기반 provider registry 라우팅. V1 기본은 OpenAI |
 | `Orchestrator` | `agents/orchestrator.py` | 실행 계획 기반 phase별 실행, 재시도, 타임아웃 |
 | `TaskQueue` | `agents/task_queue.py` | Redis 기반 리포트 생성 큐, 진행률 pub/sub |
 
@@ -252,22 +252,22 @@ REPORT_EXECUTION_PLAN = [
 
 | Agent / 작업 | Provider | 이유 |
 |--------------|----------|------|
-| FinancialAgent | **Claude** | 다단계 재무 비율 분석, 추세 서술 |
-| NewsAgent | **vLLM** | 감성 분류 (긍정/부정/중립) — 단순 작업 |
-| ResearchAgent | **Claude** | RAG 멀티 문서 합성, 복합 추론 |
-| CommunityAgent | **vLLM** | 의견 분류 — 단순 작업 |
-| AnalystAgent | **Claude** | 교차 검증, 리스크 평가, 인사이트 도출 |
-| ReportAgent | **Claude** | 장문 구조화 보고서 생성 |
-| 채팅 쿼리 분류 | **vLLM** | 어떤 Agent가 필요한지 JSON 분류 |
-| 채팅 최종 답변 | **Claude** | Agent 결과 기반 합성 답변 |
+| FinancialAgent | **OpenAI (V1 default)** | 다단계 재무 비율 분석, 추세 서술 |
+| NewsAgent | **OpenAI (V1 default)** | 감성 분류/요약 — V1 기본 작업 |
+| ResearchAgent | **OpenAI (V1 default)** | RAG 멀티 문서 합성, 복합 추론 |
+| CommunityAgent | **Optional provider** | 의견 분류 — 선택 확장 작업 |
+| AnalystAgent | **OpenAI (V1 default)** | 교차 검증, 리스크 평가, 인사이트 도출 |
+| ReportAgent | **OpenAI (V1 default)** | 장문 구조화 보고서 생성 |
+| 채팅 쿼리 분류 | **OpenAI (V1 default)** | 어떤 Agent가 필요한지 JSON 분류 |
+| 채팅 최종 답변 | **OpenAI (V1 default)** | Agent 결과 기반 합성 답변 |
 
 ### 채팅 흐름
 
 ```
 사용자 질문
-    → _classify_chat_query() [vLLM]
+    → _classify_chat_query() [OpenAI provider]
     → 필요한 Agent만 선별 호출 (병렬)
-    → _generate_chat_answer() [Claude] — Agent 결과를 컨텍스트로 전달
+    → _generate_chat_answer() [OpenAI provider] — Agent 결과를 컨텍스트로 전달
     → SSE 스트리밍 응답
 ```
 
@@ -317,7 +317,7 @@ APScheduler (1시간 간격)
 APScheduler (2시간 간격)
     → NaverNewsCollector.run_sentiment_analysis()
     → 미처리 기사 조회
-    → vLLM으로 감성 분석 (score: -1.0 ~ 1.0, label: positive/negative/neutral)
+    → OpenAI-first 감성 분석/요약 (선택적으로 로컬 OpenAI-compatible provider 사용 가능)
     → sentiment_score, sentiment_label 업데이트
 ```
 
@@ -375,7 +375,7 @@ CREATE TABLE stock_prices_2026_q1 PARTITION OF stock_prices
   "recommendation": { ... },
   "metadata": {
     "agents_used": ["financial", "news", "research"],
-    "llm_provider": "claude",
+    "llm_provider": "openai",
     "total_tokens": 15000,
     "generation_time_sec": 45
   }
@@ -419,7 +419,7 @@ sentiment_batch:   2시간마다
 청킹: 512 토큰, 50 토큰 오버랩
 임베딩: BGE-M3 (BAAI/bge-m3, 다국어, 벡터 1024차원)
 저장: Qdrant "brokerage_reports" 컬렉션, 코사인 유사도
-검색: ResearchAgent가 종목 관련 청크 검색 → Claude로 합성
+검색: ResearchAgent가 종목 관련 청크 검색 → OpenAI-first 합성
 ```
 
 ### Rate Limiting
@@ -453,7 +453,7 @@ sentiment_batch:   2시간마다
 |------|-----------|---------|
 | 백엔드 | `--reload` 핫 리로드, 볼륨 마운트 | Gunicorn + Uvicorn workers |
 | 프론트엔드 | `next dev` (HMR) | `next build` + `next start` |
-| vLLM | 선택 사항 (Claude만 사용 가능) | GPU 서버에서 실행 |
+| vLLM | 선택 사항 (post-V1 / local provider) | OpenAI-compatible 로컬 endpoint 실험용 |
 | CORS | 모든 origin 허용 | 특정 도메인만 허용 |
 | DB | 기본 비밀번호 | 강력한 비밀번호 + SSL |
 
@@ -481,14 +481,15 @@ sentiment_batch:   2시간마다
 
 **트레이드오프**: 스트리밍, 체크포인팅 등 고급 기능은 직접 구현해야 함
 
-### ADR-002: Claude + vLLM 하이브리드
+### ADR-002: OpenAI/Codex-first provider routing
 
-**결정**: 작업 복잡도에 따라 Claude API와 로컬 vLLM을 자동 분기
+**결정**: V1 기본 provider는 OpenAI로 두고, Claude 및 로컬 OpenAI-compatible provider는 선택적 확장 경로로 유지
 
 **이유**:
-- Claude API 비용 절감 (감성 분류 등 단순 작업은 로컬)
-- 응답 속도 향상 (로컬 vLLM은 네트워크 지연 없음)
-- GPU 미보유 시 Claude-only 폴백 가능
+- V1 제품 방향과 OpenAI/Codex-first 요구사항에 맞춤
+- 최신 provider registry / codex-sidecar 구조와 자연스럽게 맞물림
+- 필요 시 Claude / 로컬 provider를 persona 또는 환경 설정으로 확장 가능
+- 필요 시 Claude 또는 로컬 provider를 선택적으로 활성화 가능
 
 **모델 선택**: EXAONE-3.5-7.8B-Instruct (LG AI, 한국어 강점)
 

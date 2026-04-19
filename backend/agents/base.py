@@ -45,9 +45,9 @@ class LLMProvider(str, Enum):
             return value
 
         normalized = value.strip().lower()
-        if normalized in {cls.OPENAI.value, "claude", "anthropic", "codex"}:
+        if normalized == cls.OPENAI.value:
             return cls.OPENAI
-        if normalized in {cls.LOCAL.value, "vllm", "exaone", "self_hosted"}:
+        if normalized in {cls.LOCAL.value, "self_hosted"}:
             return cls.LOCAL
         return None
 

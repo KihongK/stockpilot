@@ -92,3 +92,18 @@ class ProviderService:
             cred.last_validated_at = datetime.now(timezone.utc)
         if creds:
             await self.db.flush()
+
+    async def _get_token_with_alias(self, user_id: UUID, provider: str) -> tuple[str | None, str]:
+        for candidate in self._provider_candidates(provider):
+            token = await self._cred_svc.get_token(user_id, candidate)
+            if token is not None:
+                return token, candidate
+        return None, provider
+
+    @staticmethod
+    def _provider_candidates(provider: str) -> tuple[str, ...]:
+        if provider == "openai":
+            return ("openai", "codex")
+        if provider == "codex":
+            return ("codex", "openai")
+        return (provider,)

@@ -17,9 +17,8 @@ export interface ProviderTestResult {
   detail: string | null;
 }
 
-// V1 provider slugs: OpenAI/Codex-first with optional Claude/local lanes
+// Stored credential lanes for the V1 settings surface
 export const KNOWN_PROVIDERS = [
   { slug: 'openai', label: 'OpenAI / Codex' },
   { slug: 'claude', label: 'Claude' },
-  { slug: 'local', label: 'Local (OpenAI-compatible)' },
 ] as const;

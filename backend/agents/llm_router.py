@@ -40,9 +40,10 @@ class LLMRouter:
                 provider_override,
                 available_provider_names=self._configs.keys(),
             )
-            provider = self.registry.get_by_name(provider_name)
-            if provider is None:
+            config = self._configs.get(provider_name)
+            if config is None:
                 raise ValueError(f"Provider not found: {provider_override!r}")
+            provider = self.registry.get(config)
         else:
             config = get_default_provider(complexity)
             provider = self.registry.get(config)

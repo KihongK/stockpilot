@@ -35,7 +35,7 @@ async def test_get_token_missing_returns_none(db: AsyncSession, test_user):
     from app.services.credential_service import CredentialService
 
     svc = CredentialService(db)
-    token = await svc.get_token(test_user.id, "nonexistent-provider")
+    token = await svc.get_token(test_user.id, "claude")
     assert token is None
 
 

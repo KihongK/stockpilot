@@ -26,12 +26,14 @@ class Settings(BaseSettings):
     QDRANT_URL: str = "http://localhost:6333"
     QDRANT_API_KEY: str | None = None
 
-    # Claude API
-    CLAUDE_API_KEY: str = ""
-
-    # vLLM (local model)
-    VLLM_BASE_URL: str = "http://localhost:8080/v1"
-    VLLM_MODEL: str = "mistralai/Mistral-7B-Instruct-v0.3"
+    # LLM provider registry defaults (V1 default = OpenAI/Codex-first)
+    LLM_OPENAI_API_KEY: str = ""
+    LLM_OPENAI_MODEL: str = "gpt-5"
+    LLM_OPENAI_BASE_URL: str | None = None
+    LLM_CLAUDE_API_KEY: str = ""
+    LLM_CLAUDE_MODEL: str = "claude-sonnet-4-20250514"
+    LLM_VLLM_BASE_URL: str = "http://localhost:8080/v1"
+    LLM_VLLM_MODEL: str = "mistralai/Mistral-7B-Instruct-v0.3"
 
     # DART (Korea Financial Data)
     DART_API_KEY: str = ""

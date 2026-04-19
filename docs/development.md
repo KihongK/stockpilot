@@ -46,7 +46,7 @@ uv sync
 
 # 환경 변수
 cp .env.example .env
-# .env에서 CLAUDE_API_KEY 등 설정
+# .env에서 LLM_OPENAI_API_KEY / LLM_OPENAI_MODEL 등 설정
 
 # DB 마이그레이션
 uv run alembic upgrade head
@@ -297,7 +297,7 @@ class MyAgent(BaseAgent):
     agent_type = AgentType.MY_TYPE  # AgentType enum에 먼저 추가
 
     def get_llm_complexity(self) -> str:
-        """'complex' → Claude, 'simple' → vLLM"""
+        """'complex' / 'simple'는 provider 선택이 아니라 inference complexity 힌트"""
         return "complex"
 
     def get_required_context(self) -> list[AgentType]:
@@ -347,14 +347,14 @@ orchestrator = Orchestrator(agents, llm_router)
 ### LLM 호출 팁
 
 ```python
-# 간단한 분류/추출 → vLLM (비용 0)
+# 간단한 분류/추출 → V1 기본은 OpenAI provider
 response = await self.llm_router.completion(
     messages=[...],
     complexity="simple",
     max_tokens=100,
 )
 
-# 복잡한 분석/합성/생성 → Claude (유료)
+# 복잡한 분석/합성/생성 → V1 기본은 OpenAI provider
 response = await self.llm_router.completion(
     messages=[...],
     complexity="complex",

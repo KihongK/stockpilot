@@ -19,7 +19,10 @@ services:
       - DATABASE_URL=postgresql+asyncpg://stockpilot:stockpilot@postgres:5432/stockpilot
       - REDIS_URL=redis://redis:6379
       - QDRANT_URL=http://qdrant:6333
-      - CLAUDE_API_KEY=${CLAUDE_API_KEY}
+      - LLM_OPENAI_API_KEY=${LLM_OPENAI_API_KEY}
+      - LLM_OPENAI_MODEL=${LLM_OPENAI_MODEL:-gpt-5}
+      - LLM_OPENAI_BASE_URL=${LLM_OPENAI_BASE_URL:-}
+      - LLM_CLAUDE_API_KEY=${LLM_CLAUDE_API_KEY:-}
       - DART_API_KEY=${DART_API_KEY}
       - KIS_APP_KEY=${KIS_APP_KEY}
       - KIS_APP_SECRET=${KIS_APP_SECRET}
@@ -51,7 +54,10 @@ services:
       - DATABASE_URL=postgresql+asyncpg://stockpilot:stockpilot@postgres:5432/stockpilot
       - REDIS_URL=redis://redis:6379
       - QDRANT_URL=http://qdrant:6333
-      - CLAUDE_API_KEY=${CLAUDE_API_KEY}
+      - LLM_OPENAI_API_KEY=${LLM_OPENAI_API_KEY}
+      - LLM_OPENAI_MODEL=${LLM_OPENAI_MODEL:-gpt-5}
+      - LLM_OPENAI_BASE_URL=${LLM_OPENAI_BASE_URL:-}
+      - LLM_CLAUDE_API_KEY=${LLM_CLAUDE_API_KEY:-}
       - DART_API_KEY=${DART_API_KEY}
       - KIS_APP_KEY=${KIS_APP_KEY}
       - KIS_APP_SECRET=${KIS_APP_SECRET}

@@ -11,6 +11,8 @@ def load_provider_configs() -> dict[str, ProviderConfig]:
 
     Pattern: LLM_{PROVIDER}_{FIELD}
     Examples:
+        LLM_OPENAI_API_KEY=sk-...
+        LLM_OPENAI_MODEL=gpt-5
         LLM_CLAUDE_API_KEY=sk-ant-...
         LLM_CLAUDE_MODEL=claude-sonnet-4-20250514
         LLM_VLLM_BASE_URL=http://localhost:8000/v1
@@ -66,19 +68,24 @@ def load_provider_configs() -> dict[str, ProviderConfig]:
 def get_default_provider(complexity: str = "complex") -> ProviderConfig:
     """Return default provider config based on complexity.
 
-    complex -> Claude (if configured), else first available local model
-    simple  -> first available local model, else Claude
+    V1 default policy is OpenAI/Codex-first:
+    complex -> OpenAI (if configured), else Claude, else first available local model
+    simple  -> OpenAI (if configured), else first available local model, else Claude
     """
     configs = load_provider_configs()
     local_order = ["vllm", "sglang", "rvllm", "ollama", "tgi"]
 
     if complexity == "complex":
+        if "openai" in configs:
+            return configs["openai"]
         if "claude" in configs:
             return configs["claude"]
         for name in local_order:
             if name in configs:
                 return configs[name]
     else:
+        if "openai" in configs:
+            return configs["openai"]
         for name in local_order:
             if name in configs:
                 return configs[name]
@@ -87,5 +94,5 @@ def get_default_provider(complexity: str = "complex") -> ProviderConfig:
 
     raise RuntimeError(
         f"No provider configured for complexity={complexity!r}. "
-        "Set LLM_* environment variables (e.g. LLM_CLAUDE_API_KEY, LLM_VLLM_BASE_URL)."
+        "Set LLM_* environment variables (e.g. LLM_OPENAI_API_KEY, LLM_CLAUDE_API_KEY, LLM_VLLM_BASE_URL)."
     )

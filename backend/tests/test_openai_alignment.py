@@ -4,7 +4,9 @@ from types import SimpleNamespace
 from typing import cast
 from uuid import UUID
 
+import asyncio
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 from agents.base import InferenceTier, LLMProvider
@@ -12,6 +14,34 @@ from agents.llm_router import LLMRouter
 from app.config import Settings
 from app.schemas.agent import AgentTaskResponse
 from worker import build_orchestrator
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BACKEND_ROOT = REPO_ROOT / "backend"
+
+RUNTIME_FILES = [
+    BACKEND_ROOT / "agents" / "base.py",
+    BACKEND_ROOT / "agents" / "llm_router.py",
+    BACKEND_ROOT / "agents" / "orchestrator.py",
+    BACKEND_ROOT / "app" / "config.py",
+    BACKEND_ROOT / "worker.py",
+]
+
+PERSISTENCE_FILES = [
+    BACKEND_ROOT / "app" / "models" / "agent_task.py",
+    BACKEND_ROOT / "app" / "schemas" / "agent.py",
+    REPO_ROOT / "docker" / "postgres" / "init.sql",
+]
+
+CONFIG_AND_DOC_FILES = [
+    REPO_ROOT / ".env.example",
+    BACKEND_ROOT / ".env.example",
+    REPO_ROOT / "README.md",
+    REPO_ROOT / "docs" / "architecture.md",
+    REPO_ROOT / "docs" / "development.md",
+    REPO_ROOT / "docker-compose.yml",
+    REPO_ROOT / "docker-compose.dev.yml",
+    BACKEND_ROOT / "pipelines" / "news_collector.py",
+]
 
 
 def _task_payload(*, llm_provider: str | None) -> dict:
@@ -173,6 +203,10 @@ def test_agent_task_response_normalizes_local_provider() -> None:
 def test_provider_telemetry_uses_normalized_values_only() -> None:
     assert LLMProvider.normalize("openai") is LLMProvider.OPENAI
     assert LLMProvider.normalize("local") is LLMProvider.LOCAL
+    assert LLMProvider.normalize("self_hosted") is LLMProvider.LOCAL
+    assert LLMProvider.normalize("claude") is None
+    assert LLMProvider.normalize("anthropic") is None
+    assert LLMProvider.normalize("vllm") is None
     assert LLMProvider.normalize("unknown") is None
 
 
@@ -190,6 +224,40 @@ def test_worker_builds_openai_first_orchestrator_without_network_calls() -> None
         )
         assert all(agent.llm_router is router for agent in orchestrator.agents.values())
     finally:
-        import asyncio
-
         asyncio.run(router.close())
+
+
+def test_runtime_surfaces_do_not_reference_legacy_provider_terms() -> None:
+    legacy_terms = ("anthropic", "claude", "vllm")
+
+    for file in RUNTIME_FILES:
+        content = file.read_text()
+        lowered = content.lower()
+        assert all(term not in lowered for term in legacy_terms), f"legacy provider leak in {file}"
+
+
+def test_persistence_surfaces_agree_on_normalized_provider_telemetry() -> None:
+    for file in PERSISTENCE_FILES:
+        content = file.read_text()
+        assert "llm_provider" in content
+        assert "openai" in content
+        assert "local" in content
+
+
+def test_openai_first_config_and_docs_surfaces_keep_api_billing_boundary() -> None:
+    combined = "\n".join(file.read_text() for file in CONFIG_AND_DOC_FILES)
+
+    for required in (
+        "OPENAI_API_KEY",
+        "OPENAI_MODEL",
+        "OPENAI_SIMPLE_MODEL",
+        "OPENAI_BASE_URL",
+    ):
+        assert required in combined
+
+    assert "ChatGPT app plans do not include API credits." in combined
+    assert "ChatGPT 앱 구독과 별도" in combined
+    assert "legacy-local-llm" in combined
+    assert "optional legacy" in combined.lower() or "optional legacy artifact" in combined.lower()
+    assert "CLAUDE_API_KEY" not in combined
+    assert "VLLM_" not in combined

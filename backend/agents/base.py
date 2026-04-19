@@ -39,15 +39,16 @@ class LLMProvider(str, Enum):
 
     @classmethod
     def normalize(cls, value: str | "LLMProvider" | None) -> "LLMProvider" | None:
+        """Normalize supported V1 telemetry values without reviving legacy vendor names."""
         if value is None:
             return None
         if isinstance(value, cls):
             return value
 
         normalized = value.strip().lower()
-        if normalized == cls.OPENAI.value:
+        if normalized in {cls.OPENAI.value, "codex"}:
             return cls.OPENAI
-        if normalized in {cls.LOCAL.value, "self_hosted"}:
+        if normalized in {cls.LOCAL.value, "self_hosted", "openai_compatible"}:
             return cls.LOCAL
         return None
 

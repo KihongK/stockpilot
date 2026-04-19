@@ -9,7 +9,7 @@ class AnalystAgent(BaseAgent):
     agent_type = AgentType.ANALYST
 
     def get_llm_complexity(self) -> str:
-        return "complex"  # synthesis = Claude
+        return "complex"  # synthesis uses the higher-reasoning lane
 
     def get_required_context(self) -> list[AgentType]:
         return [AgentType.FINANCIAL, AgentType.NEWS, AgentType.RESEARCH]

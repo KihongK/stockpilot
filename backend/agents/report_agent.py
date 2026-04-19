@@ -9,7 +9,7 @@ class ReportAgent(BaseAgent):
     agent_type = AgentType.REPORT
 
     def get_llm_complexity(self) -> str:
-        return "complex"  # report generation = Claude
+        return "complex"  # report generation uses the higher-reasoning lane
 
     def get_required_context(self) -> list[AgentType]:
         return [AgentType.ANALYST]

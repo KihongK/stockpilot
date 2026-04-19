@@ -9,7 +9,7 @@ class CommunityAgent(BaseAgent):
     agent_type = AgentType.COMMUNITY
 
     def get_llm_complexity(self) -> str:
-        return "simple"  # opinion classification -> vLLM
+        return "simple"  # opinion classification uses the lightweight lane
 
     async def execute(self, task: AgentTask, context: AgentContext) -> dict[str, Any]:
         """
@@ -17,7 +17,7 @@ class CommunityAgent(BaseAgent):
 
         Steps:
         1. Fetch recent community posts from DB
-        2. Classify opinions (bullish/bearish/neutral) via vLLM
+        2. Classify opinions (bullish/bearish/neutral) via the lightweight lane
         3. Extract key discussion topics
 
         Returns:

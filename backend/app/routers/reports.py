@@ -1,7 +1,8 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_current_user, get_db
@@ -88,3 +89,24 @@ async def get_report_status(
 ) -> ReportStatusResponse:
     from app.services.report_service import ReportService
     return await ReportService(db).get_report_status(report_id, current_user.id)
+
+
+@router.get("/{report_id}/stream")
+async def stream_report_status(
+    report_id: UUID,
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> StreamingResponse:
+    from app.services.report_service import ReportService
+
+    service = ReportService(db)
+    return StreamingResponse(
+        service.stream_report_status(
+            report_id,
+            current_user.id,
+            request.is_disconnected,
+        ),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

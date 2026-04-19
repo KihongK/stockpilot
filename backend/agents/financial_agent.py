@@ -9,7 +9,7 @@ class FinancialAgent(BaseAgent):
     agent_type = AgentType.FINANCIAL
 
     def get_llm_complexity(self) -> str:
-        return "complex"  # financial analysis needs Claude
+        return "complex"  # financial analysis uses the higher-reasoning lane
 
     async def execute(self, task: AgentTask, context: AgentContext) -> dict[str, Any]:
         """

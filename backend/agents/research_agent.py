@@ -9,7 +9,7 @@ class ResearchAgent(BaseAgent):
     agent_type = AgentType.RESEARCH
 
     def get_llm_complexity(self) -> str:
-        return "complex"  # RAG synthesis needs Claude
+        return "complex"  # RAG synthesis uses the higher-reasoning lane
 
     async def execute(self, task: AgentTask, context: AgentContext) -> dict[str, Any]:
         """
@@ -18,7 +18,7 @@ class ResearchAgent(BaseAgent):
         Steps:
         1. Query Qdrant for relevant brokerage report chunks (BGE-M3 embeddings)
         2. Retrieve matching brokerage_reports metadata from PostgreSQL
-        3. Use Claude to synthesize findings from retrieved chunks
+        3. Use the aligned LLM runtime to synthesize findings from retrieved chunks
 
         Returns:
             dict with keys: consensus, target_prices, key_opinions, sources

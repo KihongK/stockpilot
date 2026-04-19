@@ -9,7 +9,7 @@ class NewsAgent(BaseAgent):
     agent_type = AgentType.NEWS
 
     def get_llm_complexity(self) -> str:
-        return "simple"  # sentiment analysis -> vLLM
+        return "simple"  # sentiment analysis uses the lightweight lane
 
     async def execute(self, task: AgentTask, context: AgentContext) -> dict[str, Any]:
         """
@@ -17,7 +17,7 @@ class NewsAgent(BaseAgent):
 
         Steps:
         1. Query recent news from DB (cached from Naver)
-        2. Run sentiment analysis via vLLM on each article
+        2. Run lightweight sentiment analysis on each article
         3. Aggregate sentiment scores
 
         Returns:

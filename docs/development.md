@@ -9,6 +9,7 @@
 5. [데이터 파이프라인 개발](#5-데이터-파이프라인-개발)
 6. [API 규칙](#6-api-규칙)
 7. [코드 컨벤션](#7-코드-컨벤션)
+8. [Pull Request 규칙](#8-pull-request-규칙)
 
 ---
 
@@ -476,3 +477,29 @@ GET    /api/v1/{resource}/{id}/{sub}   # 하위 리소스
 - **네이밍**: camelCase (변수/함수), PascalCase (컴포넌트/타입), kebab-case (파일명)
 - **타입**: `interface` 선호 (extends 가능), API 타입은 `types/api.ts`에 집중
 - **스타일**: Tailwind CSS 유틸리티 클래스, 커스텀 CSS 최소화
+---
+
+## 8. Pull Request 규칙
+
+이 저장소의 PR은 아래 내용을 기본으로 포함해야 합니다.
+
+1. **Summary** — 무엇이 바뀌었는지
+2. **Why** — 왜 필요한 변경인지
+3. **Changes** — 핵심 변경 사항 목록
+4. **Verification** — 실행한 검증 명령과 결과
+5. **Risks / Follow-ups** — 남아 있는 리스크나 후속 작업
+
+### UI 변경 규칙
+사용자에게 보이는 UI가 바뀌는 PR은 **스크린샷 또는 짧은 녹화**를 반드시 포함해야 합니다.
+
+권장 항목:
+- 가능하면 **Before / After** 둘 다 첨부
+- 여러 화면/상태가 바뀌면 의미 있는 상태를 함께 첨부
+- 반응형 영향이 있으면 주요 viewport 기준으로 첨부
+- 스크린샷을 첨부할 수 없으면 PR 본문에 이유를 명시
+
+### 템플릿
+기본 PR 템플릿은 아래 파일을 사용합니다.
+
+- `.github/PULL_REQUEST_TEMPLATE.md`
+- 상세 규칙: `.github/pr-guidelines.md`

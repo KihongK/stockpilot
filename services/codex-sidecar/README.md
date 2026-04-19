@@ -1,6 +1,6 @@
 # codex-sidecar
 
-Node.js 20 + TypeScript HTTP service (Hono) that wraps the `@openai/codex` CLI for StockPilot's skill invocation system.
+Node.js 20 + TypeScript HTTP service (Hono) that wraps the `@openai/codex` CLI for StockPilot's OpenAI/Codex-first skill invocation path.
 
 ## Overview
 
@@ -78,6 +78,12 @@ Validate a user's OpenAI/Codex token.
 **Headers:** `X-Sidecar-Token: <token>`
 
 **Body:** `{ "codex_token": "<openai-api-key>" }`
+
+This endpoint validates a **raw user OpenAI/Codex token**. The backend provider layer is responsible for:
+
+- choosing the stored provider label / compatibility alias
+- loading the decrypted user token from credential storage
+- forwarding that token as `codex_token`
 
 **Response:** `{ "valid": true }`
 

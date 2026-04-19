@@ -2,7 +2,10 @@
 
 **프로젝트**: StockPilot  
 **작성일**: 2026-04-11  
-**상태**: Draft
+**상태**: Draft (historical multi-provider exploration; current V1 defaults are OpenAI/Codex-first)
+
+> **정렬 메모 (2026-04-20)**
+> 이 문서는 OpenAI/Codex-first V1 정렬 이전에 작성된 멀티 프로바이더 설계 초안이다. 아래의 Claude/vLLM 중심 예시는 **확장 시나리오 또는 역사적 맥락**으로 읽어야 하며, 현재 제품 기본 경로는 OpenAI/Codex-first + codex-sidecar 아키텍처다.
 
 ---
 
@@ -135,6 +138,8 @@ Secondary: HTTP 기반 (REST API)
 
 ## 3. 프로바이더별 팀 역할 매핑
 
+현재 V1에서는 아래 표를 읽을 때 **OpenAI/Codex를 기본 경로**, Claude/로컬 OpenAI-compatible provider를 **선택적 확장 경로**로 해석한다.
+
 | 역할 | 추천 프로바이더 | complexity | 이유 |
 |------|---------------|------------|------|
 | **오케스트레이터 / 리더** | OpenAI (V1 default) | `complex` | V1 기본 경로, Codex-sidecar 및 provider registry와 직접 정렬 |
@@ -225,8 +230,8 @@ response = await llm_router.generate(
 4. 임베딩 → local (BGE-M3) (비용 $0, 로컬)
    예: 유사 종목 검색, RAG 인덱싱
 
-예상 비용 절감: 전체 토큰의 60-70%를 로컬 모델로 처리 시
-               월 비용 70-80% 절감 가능
+예상 비용 절감 논의는 V1 기본 경로를 먼저 고정한 뒤,
+선택적 로컬 provider 오프로드 시나리오에서 검토한다.
 ```
 
 ---

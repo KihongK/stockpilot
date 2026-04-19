@@ -70,6 +70,9 @@ pnpm install
 
 # 환경 변수
 cp .env.local.example .env.local
+# 필요하면 아래 값을 로컬 환경에 맞게 조정하세요.
+# NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+# NEXT_PUBLIC_WS_URL=ws://localhost:8000/api/v1/stocks/ws/prices
 
 # 개발 서버
 pnpm dev

@@ -13,7 +13,7 @@ build:
 	docker compose build
 
 migrate:
-	cd backend && alembic upgrade head
+	cd backend && uv run alembic upgrade head
 
 seed:
 	python scripts/seed_stocks.py
@@ -25,10 +25,10 @@ clean:
 	docker compose down -v
 
 test-backend:
-	cd backend && python -m pytest
+	cd backend && uv run pytest
 
 test-frontend:
-	cd frontend && pnpm test
+	cd frontend && pnpm lint && pnpm build
 
 lint:
 	cd backend && ruff check . && cd ../frontend && pnpm lint

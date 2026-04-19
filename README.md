@@ -124,13 +124,15 @@ docker compose up postgres redis qdrant -d
 cd backend
 uv sync                          # 의존성 설치
 cp .env.example .env             # 환경 변수
-alembic upgrade head             # DB 마이그레이션
-uvicorn app.main:app --reload    # http://localhost:8000
+uv run alembic upgrade head      # DB 마이그레이션
+uv run uvicorn app.main:app --reload  # http://localhost:8000
 
 # 프론트엔드 (새 터미널)
 cd frontend
 pnpm install                     # 의존성 설치
 cp .env.local.example .env.local # 환경 변수
+# NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+# NEXT_PUBLIC_WS_URL=ws://localhost:8000/api/v1/stocks/ws/prices
 pnpm dev                         # http://localhost:3000
 ```
 
@@ -325,6 +327,8 @@ make clean           # 볼륨 포함 전체 삭제
 | `DATABASE_URL` | - | PostgreSQL 접속 URL (기본값 제공) |
 | `REDIS_URL` | - | Redis 접속 URL (기본값 제공) |
 | `QDRANT_URL` | - | Qdrant 접속 URL (기본값 제공) |
+| `NEXT_PUBLIC_API_URL` | - | 프론트엔드가 호출할 백엔드 API URL (기본값 `http://localhost:8000/api/v1`) |
+| `NEXT_PUBLIC_WS_URL` | - | 프론트엔드 실시간 시세 WebSocket URL (기본값 `ws://localhost:8000/api/v1/stocks/ws/prices`) |
 
 ## 개발 로드맵
 
